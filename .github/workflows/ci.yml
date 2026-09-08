@@ -87,12 +87,16 @@ jobs:
           apk="$(find androidApp/build/outputs/apk/release -name '*.apk' | head -1)"
           test -n "$apk"
           rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
-          unzip -oq "$apk" 'assets/legal/*' -d /tmp/apkcheck
+          # Staged into the shared Compose resources, so the same copies reach
+          # Android, iOS and desktop from one source of truth.
+          unzip -oq "$apk" 'assets/composeResources/*/files/legal/*' -d /tmp/apkcheck
+          legal="$(find /tmp/apkcheck -type d -name legal | head -1)"
+          test -n "$legal" || { echo "no legal directory in the APK" >&2; exit 1; }
           for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md PRIVACY_POLICY.md; do
-            cmp "$f" "/tmp/apkcheck/assets/legal/$f" \
+            cmp "$f" "$legal/$f" \
               || { echo "packaged $f does not match the canonical file" >&2; exit 1; }
           done
-          count="$(ls /tmp/apkcheck/assets/legal/licenses | wc -l | tr -d ' ')"
+          count="$(ls "$legal/licenses" | wc -l | tr -d ' ')"
           test "$count" -gt 0 || { echo "no dependency licences packaged" >&2; exit 1; }
           echo "legal texts packaged and current ($count dependency licences)"
 

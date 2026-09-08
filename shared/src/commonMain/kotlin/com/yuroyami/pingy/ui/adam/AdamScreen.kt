@@ -67,6 +67,7 @@ fun AdamScreenUI() {
                         entry<Screen.Main> { it.UI() }
                         entry<Screen.About> { it.UI() }
                         entry<Screen.Legal> { it.UI() }
+                        entry<Screen.Document> { it.UI() }
                     }
                 )
             }

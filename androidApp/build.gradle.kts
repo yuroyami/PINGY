@@ -1,7 +1,5 @@
-import com.android.build.api.variant.AndroidComponentsExtension
 import java.nio.file.Files
 import java.util.Properties
-import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -113,58 +111,5 @@ dependencies {
     implementation(projects.shared)
 }
 
-/**
- * Package the legal texts into the APK from the canonical files at the repo root.
- *
- * Copying at build time keeps a single source of truth. A second checked-in
- * copy under src/main/assets would need updating by hand on every regeneration,
- * and a packaged copy that is silently a few dependency sets behind is worse
- * than no copy at all.
- */
-abstract class StageLegalAssets : DefaultTask() {
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val documents: ConfigurableFileCollection
-
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val licenseDir: DirectoryProperty
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @get:Inject
-    abstract val fs: FileSystemOperations
-
-    @TaskAction
-    fun stage() {
-        fs.sync {
-            into(outputDir.dir("legal"))
-            from(documents)
-            // Keep the dependency licences in their own folder so an in-app
-            // viewer can address them by a predictable path.
-            from(licenseDir) { into("licenses") }
-        }
-    }
-}
-
-val stageLegalAssets = tasks.register<StageLegalAssets>("stageLegalAssets") {
-    group = "build"
-    description = "Copy the canonical legal texts into the packaged assets"
-    documents.from(
-        rootProject.layout.projectDirectory.file("LICENSE"),
-        rootProject.layout.projectDirectory.file("NOTICE"),
-        rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"),
-        rootProject.layout.projectDirectory.file("PRIVACY_POLICY.md"),
-    )
-    licenseDir.set(rootProject.layout.projectDirectory.dir("licenses"))
-}
-
-// AGP refuses a Provider on the SourceSet API and points at the Variant API for
-// generated directories, which is what this is.
-androidComponents.onVariants { variant ->
-    variant.sources.assets?.addGeneratedSourceDirectory(
-        stageLegalAssets,
-        StageLegalAssets::outputDir,
-    )
-}
+// The legal texts are staged into the shared Compose resources instead, so all
+// three platforms package the same copies from the same source of truth.

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,12 +32,16 @@ import androidx.compose.ui.unit.sp
 import kitessot.generated.BuildConfig
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.theme.Paletting
+import com.yuroyami.pingy.ui.Screen
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import org.jetbrains.compose.resources.Font
 import pingy.shared.generated.resources.Inter_Regular
 import pingy.shared.generated.resources.Res
 
 private const val REPO = "https://github.com/yuroyami/PINGY"
+
+/** Where the staged legal documents live inside the app's own resources. */
+private const val LEGAL = "files/legal"
 
 /**
  * Legal and privacy.
@@ -84,10 +89,18 @@ fun LegalScreenUI() {
             modifier = Modifier.padding(bottom = 18.dp),
         )
 
-        LegalRow(s.privacyPolicy, interFont) { uriHandler.openUri("$REPO/blob/master/PRIVACY_POLICY.md") }
-        LegalRow(s.licenseAndNotices, interFont) { uriHandler.openUri("$REPO/blob/master/LICENSE") }
-        LegalRow(s.openSourceLicenses, interFont) { uriHandler.openUri("$REPO/blob/master/THIRD_PARTY_NOTICES.md") }
-        LegalRow(s.sourceCode, interFont) { uriHandler.openUri(REPO) }
+        // Read out of the app itself, so these work on a captive portal or with
+        // no connection at all, and show the text that shipped with this build.
+        LegalRow(s.privacyPolicy, interFont) {
+            viewmodel.backstack.add(Screen.Document("$LEGAL/PRIVACY_POLICY.md", s.privacyPolicy))
+        }
+        LegalRow(s.licenseAndNotices, interFont) {
+            viewmodel.backstack.add(Screen.Document("$LEGAL/LICENSE", s.licenseAndNotices))
+        }
+        LegalRow(s.openSourceLicenses, interFont) {
+            viewmodel.backstack.add(Screen.Document("$LEGAL/THIRD_PARTY_NOTICES.md", s.openSourceLicenses))
+        }
+        LegalRow(s.sourceCode, interFont, external = true) { uriHandler.openUri(REPO) }
 
         Text(
             text = "Pingy ${BuildConfig.versionName} · AGPL-3.0",
@@ -99,8 +112,19 @@ fun LegalScreenUI() {
     }
 }
 
+/**
+ * One row in the list.
+ *
+ * [external] picks the icon. Three of these rows now open the packaged text in
+ * the app, so an "opens in a browser" mark on them would be a small lie.
+ */
 @Composable
-private fun LegalRow(label: String, fontFamily: FontFamily, onClick: () -> Unit) {
+private fun LegalRow(
+    label: String,
+    fontFamily: FontFamily,
+    external: Boolean = false,
+    onClick: () -> Unit,
+) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -114,9 +138,10 @@ private fun LegalRow(label: String, fontFamily: FontFamily, onClick: () -> Unit)
     ) {
         Text(text = label, color = Color(0xFFC9D2DD), fontSize = 15.sp, fontFamily = fontFamily)
         Icon(
-            Icons.AutoMirrored.Filled.OpenInNew,
+            if (external) Icons.AutoMirrored.Filled.OpenInNew
+            else Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color(0xFF7C8794),
+            tint = Color(0xFF8A95A3),
         )
     }
 }

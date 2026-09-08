@@ -155,6 +155,40 @@ kotlin {
     }
 }
 
+// The canonical legal texts, staged into the shared Compose resources so every
+// platform ships them. Only Android used to package them, which left the iOS
+// and desktop artifacts without the licence the app is distributed under.
+val composeResourcesRoot = layout.buildDirectory.dir("generated/composeResources")
+
+val stageComposeResources = tasks.register<Sync>("stageComposeResources") {
+    group = "build"
+    description = "Stage the checked-in Compose resources together with the canonical legal texts"
+
+    // The plugin takes exactly one resources root, so the checked-in artwork
+    // and font are staged alongside the generated legal texts rather than
+    // being replaced by them.
+    from(layout.projectDirectory.dir("src/commonMain/composeResources"))
+
+    from(rootProject.layout.projectDirectory.file("LICENSE")) { into("files/legal") }
+    from(rootProject.layout.projectDirectory.file("NOTICE")) { into("files/legal") }
+    from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md")) { into("files/legal") }
+    from(rootProject.layout.projectDirectory.file("PRIVACY_POLICY.md")) { into("files/legal") }
+    // Dependency licences keep their own folder so a viewer can address them
+    // by a predictable path.
+    from(rootProject.layout.projectDirectory.dir("licenses")) { into("files/legal/licenses") }
+
+    into(composeResourcesRoot)
+}
+
+compose.resources {
+    // The task provider carries the dependency, so the copy runs before the
+    // resources are packed.
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = stageComposeResources.map { composeResourcesRoot.get() },
+    )
+}
+
 // Protocol tests for the shared C core, with ASan and UBSan on. The Kotlin
 // suites cover the engine; this covers the packet code underneath it, where an
 // alignment or bounds mistake is invisible until it corrupts something.

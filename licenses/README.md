@@ -1,9 +1,10 @@
 # Where these licenses come from
 
 These are the master copies of every license text that ships inside Pingy.
-The Android build copies them into the packaged assets at build time, and CI
-checks the copies inside the APK against these files. The iOS and desktop
-artifacts do not ship them yet.
+The build stages them into the shared Compose resources, so Android, iOS and
+desktop all package the same copies from this one source. CI checks the copies
+inside the APK against these files, and the app reads them from its own
+resources rather than opening a browser.
 
 ## Native graphics inventory
 
