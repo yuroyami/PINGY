@@ -36,3 +36,17 @@ Keep one encrypted backup of the key outside the working copy. Google Play ties
 an app's identity to its signing key: losing it without Play App Signing
 enrolment means publishing under a new application id, and every existing
 install stops receiving updates.
+
+## Sending a crash report
+
+There is no crash reporter in the app, so a crash only reaches us if you send
+it. On iPhone or iPad:
+
+1. Settings, Privacy & Security, Analytics & Improvements, Analytics Data.
+2. Find the newest entry beginning `Pingy`.
+3. Share it, and remove any host names you would rather not send.
+4. Include the version from the app's About screen.
+
+Symbols for every release build are kept from the build that produced it, so a
+report can be read back to the exact line. They cannot be regenerated later: a
+rebuild is not guaranteed to produce the same binary UUIDs.

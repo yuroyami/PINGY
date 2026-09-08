@@ -101,12 +101,22 @@ the Kotlin framework, so opening the project and pressing Run is enough.
 ## Tests
 
 ```
-./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test
+./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test :shared:nativeTest
 ```
 
 The engine suite runs against real loopback sockets on both the JVM and
 Kotlin/Native, because a socket bug that shows up on one runtime can be
-completely invisible on the other.
+completely invisible on the other. `nativeTest` compiles the shared C core with
+AddressSanitizer and UndefinedBehaviorSanitizer and exercises the packet format,
+checksum and parser directly.
+
+On Linux the loopback tests need unprivileged ping sockets:
+
+```
+sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+```
+
+CI runs all three suites on every push and fails if no tests were executed.
 
 ## Feedback
 

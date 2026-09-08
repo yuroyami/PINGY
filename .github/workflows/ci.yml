@@ -1,10 +1,9 @@
-# CI for Pingy: an Android build, a check that the legal texts really ship
-# inside the APK, and an iOS simulator build.
+# CI for Pingy: the test suites on every runtime, builds for each supported
+# platform, and checks that what ships inside the artefacts is what we think.
 #
-# Deliberately not covered yet: dependency lockfiles,
-# gradle/verification-metadata.xml, branding provenance hashes, localized
-# InfoPlist strings, the native sanitizer suite, and the Kotlin test tasks.
-# Add each one as its gap closes.
+# Deliberately not covered yet: dependency lockfiles, branding provenance
+# hashes, signed release distribution, and physical device runs. Add each one
+# as its gap closes.
 name: CI
 
 on:
@@ -69,6 +68,20 @@ jobs:
           done
           test -d licenses
 
+      # The engine suite opens real loopback ICMP sockets. Most distributions
+      # leave this permissive; the runner does not.
+      - name: Allow unprivileged ICMP
+        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+
+      - name: Run the JVM and native test suites
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :shared:jvmTest
+          :shared:nativeTest
+
+      - name: Fail unless tests actually ran
+        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+
       - name: Lint and build release artifacts
         run: >-
           ./gradlew --no-daemon --stacktrace
@@ -100,15 +113,6 @@ jobs:
           test "$count" -gt 0 || { echo "no dependency licences packaged" >&2; exit 1; }
           echo "legal texts packaged and current ($count dependency licences)"
 
-      - name: Guard against a zero-test green build
-        run: |
-          set -euo pipefail
-          count="$(find shared/src desktopApp/src androidApp/src -type d -name '*Test*' 2>/dev/null | wc -l | tr -d ' ')"
-          echo "test source directories found: $count"
-          if [ "$count" -eq 0 ]; then
-            echo "::warning::No test sources exist. A green build is not test evidence."
-          fi
-
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -118,6 +122,8 @@ jobs:
             androidApp/build/outputs/apk/release/
             androidApp/build/outputs/bundle/release/
             androidApp/build/reports/lint-results-debug.html
+            shared/build/test-results/
+            shared/build/reports/tests/
           if-no-files-found: warn
 
   ios:
@@ -166,6 +172,12 @@ jobs:
           grep -q "PrivacyInfo.xcprivacy in Resources" iosApp/iosApp.xcodeproj/project.pbxproj \
             || { echo "manifest is not in the app target's Resources phase" >&2; exit 1; }
 
+      - name: Run the Kotlin/Native test suite
+        run: ./gradlew --no-daemon --stacktrace :shared:iosSimulatorArm64Test
+
+      - name: Fail unless tests actually ran
+        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+
       # -destination is required. Without it xcodebuild also tries an x86_64
       # simulator slice, which this project has no Kotlin/Native target for, and
       # the shared pod build fails with "Unknown iOS simulator arch: 'x86_64'".
@@ -177,12 +189,125 @@ jobs:
           -derivedDataPath build/ios
           CODE_SIGNING_ALLOWED=NO build
 
-      - name: Confirm the manifest is inside the built app bundle
+      - name: Confirm the bundle carries its manifest, localizations and legal texts
         run: |
           set -euo pipefail
           # the bundle is named after PRODUCT_NAME (Pingy), not the target
           app="$(find build/ios -name '*.app' -type d -not -path '*/Frameworks/*' | head -1)"
           test -n "$app" || { echo "no .app was produced" >&2; exit 1; }
+
           test -f "$app/PrivacyInfo.xcprivacy" \
             || { echo "PrivacyInfo.xcprivacy did not ship in the bundle" >&2; exit 1; }
-          echo "manifest present in $app"
+
+          # The local-network prompt is a system string, so it can only be
+          # translated through these; the shared catalogues cannot reach it.
+          for tag in en fr ja ar zh-Hans; do
+            test -f "$app/$tag.lproj/InfoPlist.strings" \
+              || { echo "missing $tag local-network permission text" >&2; exit 1; }
+          done
+
+          legal="$(find "$app" -type d -name legal | head -1)"
+          test -n "$legal" || { echo "no legal directory in the bundle" >&2; exit 1; }
+          for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md PRIVACY_POLICY.md; do
+            cmp "$f" "$legal/$f" \
+              || { echo "packaged $f does not match the canonical file" >&2; exit 1; }
+          done
+          echo "manifest, localizations and legal texts present in $app"
+
+      # Symbols for a shipped Apple binary cannot be regenerated later: a local
+      # rebuild is not guaranteed to produce the same UUIDs. Keep them.
+      - name: Archive a device release build for its symbols
+        run: >-
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp
+          -configuration Release -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -archivePath build/Pingy.xcarchive
+          CODE_SIGNING_ALLOWED=NO archive
+
+      - name: Upload the release symbols
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-symbols-${{ github.sha }}
+          path: |
+            build/Pingy.xcarchive/dSYMs/
+            build/Pingy.xcarchive/Info.plist
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Upload the test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-test-results
+          path: |
+            shared/build/test-results/
+            shared/build/reports/tests/
+          if-no-files-found: warn
+
+  desktop:
+    name: Desktop tests and package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      # Darwin allows this by default; Linux runners do not.
+      - name: Allow unprivileged ICMP
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+
+      - name: Run the JVM and native test suites
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :shared:jvmTest
+          :shared:nativeTest
+
+      - name: Fail unless tests actually ran
+        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+
+      - name: Build the desktop distributable
+        run: ./gradlew --no-daemon --stacktrace :desktopApp:packageDistributionForCurrentOS
+
+      - name: Verify the legal texts shipped in the desktop app
+        run: |
+          set -euo pipefail
+          jar="$(find shared/build/libs -name 'shared-jvm.jar' | head -1)"
+          test -n "$jar" || { echo "no shared jar was produced" >&2; exit 1; }
+          rm -rf /tmp/jarcheck && mkdir -p /tmp/jarcheck
+          unzip -oq "$jar" 'composeResources/*/files/legal/*' -d /tmp/jarcheck
+          legal="$(find /tmp/jarcheck -type d -name legal | head -1)"
+          test -n "$legal" || { echo "no legal directory in the shared jar" >&2; exit 1; }
+          for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md PRIVACY_POLICY.md; do
+            cmp "$f" "$legal/$f" \
+              || { echo "packaged $f does not match the canonical file" >&2; exit 1; }
+          done
+          echo "legal texts packaged in the desktop app"
+
+      - name: Upload the desktop package and test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktopApp/build/compose/binaries/main/dmg/
+            desktopApp/build/compose/binaries/main/deb/
+            shared/build/test-results/
+            shared/build/reports/tests/
+          if-no-files-found: warn
