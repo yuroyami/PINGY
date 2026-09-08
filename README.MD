@@ -127,6 +127,22 @@ open iosApp/iosApp.xcodeproj
 No CocoaPods step. A Gradle build phase inside the Xcode project builds and embeds
 the Kotlin framework, so opening the project and pressing Run is enough.
 
+## Dependencies
+
+Every artifact the build downloads is pinned by SHA-256 in
+`gradle/verification-metadata.xml`, so a mirror serving different bytes fails
+the build instead of ending up in a release.
+
+The catch: the file has to be regenerated whenever a version changes, or the
+build stops with a verification error naming the artifact it did not expect.
+
+```
+./gradlew --refresh-dependencies --write-verification-metadata sha256 :shared:jvmTest :shared:iosSimulatorArm64Test :shared:nativeTest :shared:linkReleaseFrameworkIosArm64 :androidApp:assembleRelease :androidApp:bundleRelease :androidApp:lintDebug :desktopApp:packageDistributionForCurrentOS buildEnvironment
+```
+
+The task list matters. Anything a task never resolves does not get an entry, and
+the missing entry only shows up later as a failed build.
+
 ## Tests
 
 ```
