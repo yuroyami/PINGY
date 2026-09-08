@@ -89,6 +89,35 @@ Release signing reads three keys from `local.properties`, which is `.gitignore`d
 `keystore.keyAlias`, `keystore.keyPassword`, `keystore.storePassword`. Debug
 builds use the automatic debug key and need no keystore.
 
+**Desktop**
+
+```
+./gradlew :desktopApp:packageDistributionForCurrentOS
+```
+
+That produces an ad-hoc signed DMG or DEB, which is fine for running locally
+and not fine for handing to somebody else: macOS Gatekeeper refuses a normal
+download of an unsigned app, and a local launch never shows that. For a build
+other people can install, set these and run the same command:
+
+| Variable | What it is |
+|:---|:---|
+| `PINGY_MAC_SIGN` | `1` to turn signing on |
+| `PINGY_MAC_IDENTITY` | the Developer ID Application identity |
+| `PINGY_APPLE_ID` | the Apple ID used for notarization |
+| `PINGY_APPLE_APP_PASSWORD` | an app-specific password for it |
+| `PINGY_APPLE_TEAM` | the team identifier |
+
+Then notarize and check the result before publishing it:
+
+```
+./gradlew :desktopApp:notarizeDmg
+```
+
+```
+spctl --assess --type open --context context:primary-signature -v Pingy-1.0.0.dmg
+```
+
 **iOS**
 
 ```

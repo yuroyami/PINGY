@@ -32,6 +32,24 @@ compose.desktop {
             // Package version only; the product's marketing version stays 0.1.0.
             // jpackage requires a non-zero first component.
             packageVersion = "1.0.0"
+
+            macOS {
+                bundleID = "com.yuroyami.pingy"
+
+                // Signing only when a Developer ID is supplied, so a local
+                // build stays ad hoc and needs no certificate. Without this
+                // the DMG is unsigned and Gatekeeper refuses a normal
+                // download, which is not something a local launch reveals.
+                signing {
+                    sign.set(providers.environmentVariable("PINGY_MAC_SIGN").map { it == "1" }.orElse(false))
+                    identity.set(providers.environmentVariable("PINGY_MAC_IDENTITY").orElse(""))
+                }
+                notarization {
+                    appleID.set(providers.environmentVariable("PINGY_APPLE_ID").orElse(""))
+                    password.set(providers.environmentVariable("PINGY_APPLE_APP_PASSWORD").orElse(""))
+                    teamID.set(providers.environmentVariable("PINGY_APPLE_TEAM").orElse(""))
+                }
+            }
         }
     }
 }
