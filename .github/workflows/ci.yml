@@ -1,9 +1,12 @@
 # CI for Pingy: the test suites on every runtime, builds for each supported
 # platform, and checks that what ships inside the artefacts is what we think.
 #
-# Deliberately not covered yet: dependency lockfiles, branding provenance
-# hashes, signed release distribution, and physical device runs. Add each one
-# as its gap closes.
+# Every downloaded dependency is checksum-verified through
+# gradle/verification-metadata.xml, so a version bump that is not regenerated
+# fails here rather than shipping unexpected bytes.
+#
+# Deliberately not covered yet: signed release distribution, installed-artifact
+# smoke tests, and physical device runs. Add each one as its gap closes.
 name: CI
 
 on:
