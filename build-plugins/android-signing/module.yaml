@@ -1,0 +1,12 @@
+product: jvm/amper-plugin
+
+description: >-
+  Warns before an Android release build when a signing file (keystore.properties or a keystore) can be
+  read by other accounts on this machine.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.androidsigning.AndroidSigningSettings
+
+settings:
+  kotlin:
+    version: 2.4.21

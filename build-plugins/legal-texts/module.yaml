@@ -1,0 +1,13 @@
+product: jvm/amper-plugin
+
+description: >-
+  Keeps a committed copy of the legal texts in the Compose resources of a module, so every platform
+  packages them. The check fails when a copy differs from its source file, and the command writes
+  the copies again.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.legaltexts.LegalTextsSettings
+
+settings:
+  kotlin:
+    version: 2.4.21

@@ -1,0 +1,5 @@
+tasks:
+  # No outputs, so the task runs every time a release build needs it.
+  check:
+    action: !com.yuroyami.pingy.buildplugins.androidsigning.checkSigningFiles
+      privateFiles: ${pluginSettings.privateFiles}

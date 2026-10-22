@@ -1,0 +1,16 @@
+# Runs Android Lint on the Android app, in place of the lintDebug task of the Android Gradle plugin.
+# Build the debug app first, then run: ./kotlin run -m android-lint -- androidApp
+product: jvm/app
+
+dependencies:
+  - $libs.android.lint
+  # Lint brings kotlin-reflect 2.2, which fails on the Kotlin 2.4 standard library. This one has the stdlib version.
+  - $kotlin.reflect
+
+settings:
+  kotlin:
+    version: 2.4.21
+  jvm:
+    jdk:
+      version: 21
+    mainClass: AndroidLintKt

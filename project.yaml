@@ -1,0 +1,20 @@
+modules:
+  - androidApp
+  - build-plugins/android-cmake
+  - build-plugins/android-signing
+  - build-plugins/app-identity
+  - build-plugins/desktop-package
+  - build-plugins/icmp-native
+  - build-plugins/legal-texts
+  - desktopApp
+  - iosApp
+  - shared
+  - tools/android-lint
+
+plugins:
+  - //build-plugins/android-cmake
+  - //build-plugins/android-signing
+  - //build-plugins/app-identity
+  - //build-plugins/desktop-package
+  - //build-plugins/icmp-native
+  - //build-plugins/legal-texts

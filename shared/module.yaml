@@ -1,0 +1,118 @@
+product:
+  type: kmp/lib
+  platforms: [ android, iosArm64, iosSimulatorArm64, jvm ]
+
+description: >-
+  The shared Pingy code and Compose UI for Android, iOS and the desktop app, plus the C core of the
+  ICMP transport (cinterop@ios/include/icmp_core.h).
+
+dependencies:
+  - $libs.kotlin.coroutines.core
+  # Date and time, for example a date from an epoch value
+  - $libs.kotlinx.datetime
+  # Preferences DataStore (the KMP core artifact) keeps the panels between sessions
+  - $libs.androidx.datastore.preferences
+  # Compose: foundation, UI, Material 3, resources and the extended icons
+  - $compose.foundation
+  - $compose.ui
+  - $compose.components.resources
+  - $libs.compose.material3
+  - $libs.compose.material.icons.extended
+  # View models and Navigation 3
+  - $libs.compose.viewmodel
+  - $libs.navigation3.runtime
+  - $libs.navigation3.ui
+  - $libs.logging.kermit
+  # Localization. Runtime API only, with no annotation processor: translations do not wait for KSP.
+  - $libs.lyricist
+
+dependencies@android:
+  - $libs.jetpack.activity.compose
+  - $libs.jetpack.appcompat
+  - $libs.jetpack.core
+  - $libs.jetpack.splashscreen
+  - $libs.kotlin.coroutines.android
+
+test-dependencies:
+  - $libs.kotlin.coroutines.test
+
+settings:
+  kotlin:
+    version: 2.4.21
+    # The code declares expect/actual classes, which need this flag in Kotlin 2.4.
+    freeCompilerArgs: [ -Xexpect-actual-classes ]
+    optIns:
+      - org.jetbrains.compose.resources.ExperimentalResourceApi
+      - androidx.compose.material3.ExperimentalMaterial3Api
+      - androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+      - androidx.compose.ui.ExperimentalComposeUiApi
+      - kotlin.RequiresOptIn
+      - kotlin.experimental.ExperimentalNativeApi
+      - kotlin.uuid.ExperimentalUuidApi
+      - kotlin.ExperimentalUnsignedTypes
+      - kotlin.ExperimentalStdlibApi
+      - kotlin.io.encoding.ExperimentalEncodingApi
+      - kotlin.time.ExperimentalTime
+    # JSON codec for the saved panel specs
+    serialization:
+      format: json
+      version: 1.12.0
+  jvm:
+    jdk:
+      version: 21
+    release: 21
+  android:
+    namespace: com.yuroyami.pingy
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    minSdk: 26
+  compose:
+    enabled: true
+    version: 1.13.0-alpha02
+    resources:
+      # The package of the existing `Res` imports in the code.
+      packageName: pingy.shared.generated.resources
+
+# The cinterop markers exist only on Apple targets.
+settings@ios:
+  kotlin:
+    optIns:
+      - kotlinx.cinterop.ExperimentalForeignApi
+      - kotlinx.cinterop.BetaInteropApi
+
+# The JVM store lives in <user.home>/.pingy, so the tests get their own home folder and never
+# touch the real profile. The path is relative to shared/, the test working folder. The toolchain
+# empties build/tasks/_shared_testJvm before each JVM test run, so every run starts empty.
+settings@jvm:
+  jvm:
+    test:
+      systemProperties:
+        user.home: ../build/tasks/_shared_testJvm/home
+
+plugins:
+  # BuildConfig (app name, version, build number, app IDs) for the About screens, and the
+  # `appIdentity` check that the Android and Xcode files carry the same values.
+  # After a version change, run `./kotlin do syncAppIdentity`.
+  app-identity:
+    enabled: true
+    identity:
+      appName: Pingy
+      version: 0.1.0
+      androidApplicationId: com.yuroyami.pingy
+      iosBundleId: com.yuroyami.pingy.ios
+    buildConfigPackage: com.yuroyami.pingy.generated
+    androidModule: ../androidApp/module.yaml
+    androidManifest: ../androidApp/src/AndroidManifest.xml
+    xcodeProject: ../iosApp/module.xcodeproj/project.pbxproj
+  # composeResources/files/legal holds copies of these root files, so every platform ships the same
+  # texts. `./kotlin check legalTexts` fails when a copy is not current, and
+  # `./kotlin do syncLegalTexts` writes the copies again.
+  legal-texts:
+    enabled: true
+    files: [ ../LICENSE, ../NOTICE, ../THIRD_PARTY_NOTICES.md, ../PRIVACY_POLICY.md ]
+    licensesDir: ../licenses
+  # Compiles native/icmp_ping.c into the JNI library of the host for the JVM jar, and adds the
+  # `nativeTest` check: the C protocol tests under AddressSanitizer and UndefinedBehaviorSanitizer.
+  icmp-native:
+    enabled: true

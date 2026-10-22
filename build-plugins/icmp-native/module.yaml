@@ -1,0 +1,12 @@
+product: jvm/amper-plugin
+
+description: >-
+  Compiles the JNI shim of the ICMP transport for the host JVM and adds it to the JVM jar, and
+  runs the C protocol tests under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.icmpnative.IcmpNativeSettings
+
+settings:
+  kotlin:
+    version: 2.4.21

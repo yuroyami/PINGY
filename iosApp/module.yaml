@@ -1,0 +1,15 @@
+product: ios/app
+
+description: >-
+  The Pingy iOS app. module.xcodeproj holds the bundle ID, the team, the version and the build
+  number. The Swift code, Info.plist and the localized permission texts are in src.
+
+dependencies:
+  - //shared
+
+settings:
+  kotlin:
+    version: 2.4.21
+  compose:
+    enabled: true
+    version: 1.13.0-alpha02

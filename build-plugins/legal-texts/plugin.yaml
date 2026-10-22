@@ -1,0 +1,22 @@
+tasks:
+  sync:
+    action: !com.yuroyami.pingy.buildplugins.legaltexts.syncLegalTexts
+      files: ${pluginSettings.files}
+      licensesDir: ${pluginSettings.licensesDir}
+      copyDir: ${module.rootDir}/composeResources/files/legal
+
+  check:
+    action: !com.yuroyami.pingy.buildplugins.legaltexts.checkLegalTexts
+      files: ${pluginSettings.files}
+      licensesDir: ${pluginSettings.licensesDir}
+      copyDir: ${tasks.sync.action.copyDir}
+
+checks:
+  # `./kotlin check legalTexts` fails when a copy differs from its source file.
+  - name: legalTexts
+    performedBy: check
+
+commands:
+  # `./kotlin do syncLegalTexts` writes the copies again after a change in a legal text.
+  - name: syncLegalTexts
+    performedBy: sync

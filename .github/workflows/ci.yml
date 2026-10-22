@@ -1,9 +1,10 @@
 # CI for Pingy: the test suites on every runtime, builds for each supported
 # platform, and checks that what ships inside the artefacts is what we think.
 #
-# Every downloaded dependency is checksum-verified through
-# gradle/verification-metadata.xml, so a version bump that is not regenerated
-# fails here rather than shipping unexpected bytes.
+# The build runs with the Kotlin Toolchain (`./kotlin`), which downloads its own
+# JDKs and Kotlin/Native. Every library file that the build downloads is checked
+# against dependency-checksums.txt, so a version bump without a new list fails
+# here rather than shipping unexpected bytes.
 #
 # Deliberately not covered yet: signed release distribution, installed-artifact
 # smoke tests, and physical device runs. Add each one as its gap closes.
@@ -22,6 +23,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
 jobs:
   android:
     name: Android lint, APK and AAB
@@ -29,36 +33,32 @@ jobs:
     timeout-minutes: 50
     steps:
       - name: Check out source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       - name: Verify repository hygiene
         run: |
           set -euo pipefail
-          tracked_local_state="$(git ls-files | grep -E '(^|/)(\.DS_Store|xcuserdata)(/|$)|\.(jks|keystore|p12|pfx|mobileprovision|provisionprofile)$' || true)"
+          tracked_local_state="$(git ls-files | grep -E '(^|/)(\.DS_Store|xcuserdata|keystore\.properties)(/|$)|\.(jks|keystore|p12|pfx|mobileprovision|provisionprofile)$' || true)"
           if [ -n "$tracked_local_state" ]; then
             echo "Local or signing state must not be committed:" >&2
             echo "$tracked_local_state" >&2
             exit 1
           fi
-          # The Kotlin framework is embedded directly, so CocoaPods has no
-          # place here. Fail loudly if any of it comes back.
+          # The "Build Kotlin" phase of the Xcode project builds the Kotlin
+          # framework, so CocoaPods has no place here. Fail loudly if any of it
+          # comes back.
           tracked_generated="$(git ls-files 'iosApp/Pods/**' 'shared/shared.podspec' 'iosApp/Podfile*' || true)"
           if [ -n "$tracked_generated" ]; then
-            echo "CocoaPods files must not come back; the framework is embedded directly:" >&2
+            echo "CocoaPods files must not come back; the Xcode project builds the framework:" >&2
             echo "$tracked_generated" >&2
             exit 1
           fi
@@ -71,40 +71,57 @@ jobs:
           done
           test -d licenses
 
+      # The android-cmake build plugin uses these exact SDK packages, so a build
+      # never picks up whatever the runner image has.
+      - name: Install the pinned NDK and CMake
+        run: |
+          set -euo pipefail
+          ndk_version="$(sed -n 's/^ *ndkVersion: *//p' androidApp/module.yaml)"
+          cmake_version="$(sed -n 's/^ *cmakeVersion: *//p' androidApp/module.yaml)"
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk_version" "cmake;$cmake_version"
+
       # The engine suite opens real loopback ICMP sockets. Most distributions
       # leave this permissive; the runner does not.
       - name: Allow unprivileged ICMP
         run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
 
-      - name: Run the JVM and native test suites
-        run: >-
-          ./gradlew --no-daemon --stacktrace
-          :shared:jvmTest
-          :shared:nativeTest
+      - name: Run the JVM and C test suites
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ./kotlin test -m shared -p jvm --format=teamcity | tee build/test-jvm.log
+          ./kotlin check nativeTest legalTexts appIdentity
 
       - name: Fail unless tests actually ran
-        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+        run: python3 .github/scripts/check_test_results.py --teamcity build/test-jvm.log
 
-      - name: Lint and build release artifacts
-        run: >-
-          ./gradlew --no-daemon --stacktrace
-          :androidApp:lintDebug
-          :androidApp:assembleDebug
-          :androidApp:assembleRelease
-          :androidApp:bundleRelease
+      - name: Build the APKs and the AAB
+        run: |
+          set -euo pipefail
+          ./kotlin build -m androidApp -p android
+          ./kotlin build -m androidApp -p android -v release
+          ./kotlin package -m androidApp
 
-      # The build copies these in from the repository root, so the check that
-      # matters is on the artefact: are they actually in the APK, and are they
-      # the current text? Comparing two checked-in copies would only prove they
-      # match each other, and they drift as soon as the notices are regenerated.
+      # The lint tool reads the libraries of the debug build, so it runs after it.
+      - name: Lint the Android app
+        run: ./kotlin run -m android-lint -- androidApp
+
+      # The build has no core library desugaring, so a Java API above minSdk
+      # would crash on older devices. This reads the dex code of the release APK.
+      - name: Check the Java API level of the release APK
+        run: python3 scripts/check_apk_api_level.py androidApp
+
+      # The copies in shared/composeResources/files/legal come from the
+      # repository root (`./kotlin check legalTexts`), so the check that matters
+      # is on the artefact: are they actually in the APK, and are they the
+      # current text?
       - name: Verify the legal texts shipped in the APK
         run: |
           set -euo pipefail
-          apk="$(find androidApp/build/outputs/apk/release -name '*.apk' | head -1)"
+          apk="$(find build/tasks/_androidApp_buildAndroidRelease -name '*.apk' | head -1)"
           test -n "$apk"
           rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
-          # Staged into the shared Compose resources, so the same copies reach
-          # Android, iOS and desktop from one source of truth.
           unzip -oq "$apk" 'assets/composeResources/*/files/legal/*' -d /tmp/apkcheck
           legal="$(find /tmp/apkcheck -type d -name legal | head -1)"
           test -n "$legal" || { echo "no legal directory in the APK" >&2; exit 1; }
@@ -112,34 +129,38 @@ jobs:
             cmp "$f" "$legal/$f" \
               || { echo "packaged $f does not match the canonical file" >&2; exit 1; }
           done
-          count="$(ls "$legal/licenses" | wc -l | tr -d ' ')"
+          count="$(find "$legal/licenses" -type f | wc -l | tr -d ' ')"
           test "$count" -gt 0 || { echo "no dependency licences packaged" >&2; exit 1; }
           echo "legal texts packaged and current ($count dependency licences)"
 
+      - name: Verify every downloaded dependency
+        run: python3 scripts/verify_dependencies.py
+
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-artifacts
           path: |
-            androidApp/build/outputs/apk/release/
-            androidApp/build/outputs/bundle/release/
-            androidApp/build/reports/lint-results-debug.html
-            shared/build/test-results/
-            shared/build/reports/tests/
+            build/tasks/_androidApp_buildAndroidDebug/*.apk
+            build/tasks/_androidApp_buildAndroidRelease/*.apk
+            build/tasks/_androidApp_bundleAndroid/*.aab
+            build/android-lint/androidApp/report.*
+            build/reports/shared/
+            build/test-jvm.log
           if-no-files-found: warn
 
   ios:
     name: iOS simulator build and privacy manifest check
     # macos-15 ships Xcode 16.4, whose SDK lacks the UIUtilities framework that
-    # Compose Multiplatform 1.11 auto-links, so the link step fails with
+    # Compose Multiplatform auto-links, so the link step fails with
     # "framework 'UIUtilities' not found". That is a Compose requirement and
     # has nothing to do with how the framework is embedded.
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Check out source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -153,50 +174,45 @@ jobs:
           sudo xcode-select -s "${latest:-/Applications/Xcode.app}/Contents/Developer"
           xcodebuild -version
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       - name: Verify the privacy manifest declares its required-reason APIs
         run: |
           set -euo pipefail
-          M=iosApp/iosApp/PrivacyInfo.xcprivacy
+          M=iosApp/src/PrivacyInfo.xcprivacy
           test -s "$M"
           plutil -lint "$M"
           for cat in FileTimestamp UserDefaults SystemBootTime; do
             plutil -p "$M" | grep -q "NSPrivacyAccessedAPICategory$cat" \
               || { echo "privacy manifest is missing $cat" >&2; exit 1; }
           done
-          grep -q "PrivacyInfo.xcprivacy in Resources" iosApp/iosApp.xcodeproj/project.pbxproj \
+          grep -q "PrivacyInfo.xcprivacy in Resources" iosApp/module.xcodeproj/project.pbxproj \
             || { echo "manifest is not in the app target's Resources phase" >&2; exit 1; }
 
       - name: Run the Kotlin/Native test suite
-        run: ./gradlew --no-daemon --stacktrace :shared:iosSimulatorArm64Test
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ./kotlin test -m shared -p iosSimulatorArm64 --format=teamcity | tee build/test-ios.log
 
       - name: Fail unless tests actually ran
-        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+        run: python3 .github/scripts/check_test_results.py --teamcity build/test-ios.log
 
-      # -destination is required. Without it xcodebuild also tries an x86_64
-      # simulator slice, which this project has no Kotlin/Native target for, and
-      # the shared pod build fails with "Unknown iOS simulator arch: 'x86_64'".
+      # The toolchain builds the arm64 simulator slice only, which is the only
+      # simulator target this project has.
       - name: Build the simulator app
-        run: >-
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp
-          -configuration Debug -sdk iphonesimulator
-          -destination 'platform=iOS Simulator,name=iPhone 17'
-          -derivedDataPath build/ios
-          CODE_SIGNING_ALLOWED=NO build
+        run: ./kotlin build -m iosApp -p iosSimulatorArm64
 
       - name: Confirm the bundle carries its manifest, localizations and legal texts
         run: |
           set -euo pipefail
           # the bundle is named after PRODUCT_NAME (Pingy), not the target
-          app="$(find build/ios -name '*.app' -type d -not -path '*/Frameworks/*' | head -1)"
+          app="$(find build/tasks/_iosApp_buildIosAppIosSimulatorArm64Debug -name '*.app' -type d -not -path '*/Frameworks/*' | head -1)"
           test -n "$app" || { echo "no .app was produced" >&2; exit 1; }
 
           test -f "$app/PrivacyInfo.xcprivacy" \
@@ -218,18 +234,22 @@ jobs:
           echo "manifest, localizations and legal texts present in $app"
 
       # Symbols for a shipped Apple binary cannot be regenerated later: a local
-      # rebuild is not guaranteed to produce the same UUIDs. Keep them.
+      # rebuild is not guaranteed to produce the same UUIDs. Keep them. The
+      # "Build Kotlin" phase of the project runs ./kotlin for the device slice.
       - name: Archive a device release build for its symbols
         run: >-
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp
+          xcodebuild -project iosApp/module.xcodeproj -scheme app
           -configuration Release -sdk iphoneos
           -destination 'generic/platform=iOS'
           -archivePath build/Pingy.xcarchive
           CODE_SIGNING_ALLOWED=NO archive
 
+      - name: Verify every downloaded dependency
+        run: python3 scripts/verify_dependencies.py
+
       - name: Upload the release symbols
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-symbols-${{ github.sha }}
           path: |
@@ -238,14 +258,12 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
-      - name: Upload the test reports
+      - name: Upload the test log
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-test-results
-          path: |
-            shared/build/test-results/
-            shared/build/reports/tests/
+          path: build/test-ios.log
           if-no-files-found: warn
 
   desktop:
@@ -258,40 +276,41 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+          path: ${{ runner.os == 'macOS' && '~/Library/Caches/JetBrains/Kotlin' || '~/.cache/JetBrains/Kotlin' }}
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       # Darwin allows this by default; Linux runners do not.
       - name: Allow unprivileged ICMP
         if: runner.os == 'Linux'
         run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
 
-      - name: Run the JVM and native test suites
-        run: >-
-          ./gradlew --no-daemon --stacktrace
-          :shared:jvmTest
-          :shared:nativeTest
+      - name: Run the JVM and C test suites
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ./kotlin test -m shared -p jvm --format=teamcity | tee build/test-jvm.log
+          ./kotlin check nativeTest
 
       - name: Fail unless tests actually ran
-        run: python3 .github/scripts/check_test_results.py shared/build/test-results
+        run: python3 .github/scripts/check_test_results.py --teamcity build/test-jvm.log
 
       - name: Build the desktop distributable
-        run: ./gradlew --no-daemon --stacktrace :desktopApp:packageDistributionForCurrentOS
+        run: |
+          # shellcheck disable=SC1010
+          ./kotlin do packageDesktop -m desktopApp
 
       - name: Verify the legal texts shipped in the desktop app
         run: |
           set -euo pipefail
-          jar="$(find shared/build/libs -name 'shared-jvm.jar' | head -1)"
+          jar="$(find build/tasks/_shared_jarJvm -name 'shared-jvm.jar' | head -1)"
           test -n "$jar" || { echo "no shared jar was produced" >&2; exit 1; }
           rm -rf /tmp/jarcheck && mkdir -p /tmp/jarcheck
           unzip -oq "$jar" 'composeResources/*/files/legal/*' -d /tmp/jarcheck
@@ -303,14 +322,16 @@ jobs:
           done
           echo "legal texts packaged in the desktop app"
 
-      - name: Upload the desktop package and test reports
+      - name: Verify every downloaded dependency
+        run: python3 scripts/verify_dependencies.py
+
+      - name: Upload the desktop package and test log
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
           path: |
-            desktopApp/build/compose/binaries/main/dmg/
-            desktopApp/build/compose/binaries/main/deb/
-            shared/build/test-results/
-            shared/build/reports/tests/
+            build/desktop/desktopApp/
+            build/reports/shared/
+            build/test-jvm.log
           if-no-files-found: warn

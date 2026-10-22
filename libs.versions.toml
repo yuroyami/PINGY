@@ -1,0 +1,57 @@
+# Library versions for every module. The Kotlin and Compose Multiplatform versions are module
+# settings (settings.kotlin.version and settings.compose.version), so they are not in this file.
+# Compose core libraries come from the toolchain catalog ($compose.*) at that Compose version.
+
+[versions] ########################################################################################
+## Multiplatform
+kermit = "2.2.0"
+lyricist = "1.9.0"
+compose-multiplatform-icons = "1.7.3"
+compose-material3 = "1.13.0-alpha02"
+lifecycleViewmodelCompose = "2.11.0"
+navigation3Runtime = "1.2.0"
+navigation3Ui = "1.2.0-rc01"
+koroutines = "1.11.0"
+kotlinx-datetime = "0.8.0"
+datastore = "1.3.0"
+
+## Android-only
+coreSplashscreen = "1.2.0"
+activityCompose = "1.14.0-alpha03"
+appcompat = "1.8.0"
+coreKtx = "1.19.1"
+
+## Build tools
+# Android Lint for tools/android-lint. Lint 32.x.y belongs to the Android Gradle plugin 9.x.y, so it
+# follows the newest stable Android Gradle plugin release.
+androidLint = "32.4.1"
+
+
+[libraries] #######################################################################################
+## Multiplatform
+kotlin-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "koroutines" }
+kotlin-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "koroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
+logging-kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
+lyricist = { module = "cafe.adriel.lyricist:lyricist", version.ref = "lyricist" }
+
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-multiplatform-icons" }
+
+compose-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewmodelCompose" }
+navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3Runtime" }
+navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3Ui" }
+
+## Android-only
+kotlin-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "koroutines" }
+jetpack-core = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+jetpack-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+jetpack-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
+jetpack-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+
+## Desktop-only
+kotlin-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "koroutines" }
+
+## Build tools
+android-lint = { module = "com.android.tools.lint:lint", version.ref = "androidLint" }

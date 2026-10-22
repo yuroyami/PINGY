@@ -1,7 +1,7 @@
 /*
- * Protocol tests for shared/native/icmp_core.h.
+ * Protocol tests for shared/cinterop@ios/include/icmp_core.h.
  *
- * Built and run by `./gradlew :shared:nativeTest` with ASan and UBSan on, so
+ * Built and run by `./kotlin check nativeTest` with ASan and UBSan on, so
  * an alignment or bounds mistake in the packet code fails the build instead of
  * turning into a field report. Everything here is deterministic; the one part
  * that touches a real socket is skipped when the host forbids ping sockets.

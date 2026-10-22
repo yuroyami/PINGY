@@ -1,0 +1,12 @@
+product: jvm/amper-plugin
+
+description: >-
+  Builds the native installer of a desktop app with jpackage (DMG on macOS, DEB on Linux), with
+  optional Developer ID signing and notarization on macOS, like the Compose Gradle plugin did.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.desktoppackage.DesktopPackageSettings
+
+settings:
+  kotlin:
+    version: 2.4.21

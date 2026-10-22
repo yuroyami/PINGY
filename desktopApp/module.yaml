@@ -1,0 +1,43 @@
+product: jvm/app
+
+description: The Pingy desktop app for macOS and Linux. The code and the UI are in the shared module.
+
+dependencies:
+  - //shared
+  # Compose UI brings the Skia runtime for every desktop OS (skiko-awt-runtime-all).
+  - $compose.ui
+  # Dispatchers.Main on the desktop runs on the Swing event loop.
+  - $libs.kotlin.coroutines.swing
+
+settings:
+  kotlin:
+    version: 2.4.21
+  jvm:
+    jdk:
+      version: 21
+    release: 21
+    mainClass: com.yuroyami.pingy.desktop.MainKt
+  compose:
+    enabled: true
+    version: 1.13.0-alpha02
+
+plugins:
+  # `./kotlin do packageDesktop -m desktopApp` builds the installer of this host: a DMG on macOS,
+  # a DEB on Linux. There is no Windows installer: Winsock has no unprivileged ICMP socket.
+  # PINGY_MAC_SIGN=1 turns on Developer ID signing, and `./kotlin do notarizeDesktop -m desktopApp`
+  # notarizes the DMG (see the README for the variables).
+  desktop-package:
+    enabled: true
+    packageName: Pingy
+    # The installer version only. jpackage needs a first number above 0, so the marketing version
+    # 0.1.0 of Android and iOS does not apply here.
+    packageVersion: 1.0.0
+    description: Live ping graphs for many hosts at once
+    vendor: yuroyami
+    macBundleId: com.yuroyami.pingy
+    linuxPackageName: pingy
+    # The JDK modules of the bundled runtime: the Compose defaults plus the two modules that
+    # kotlinx-coroutines needs (java.instrument, jdk.unsupported).
+    modules: [ java.base, java.desktop, java.instrument, java.logging, jdk.crypto.ec, jdk.unsupported ]
+    macIcon: icons/pingy.icns
+    linuxIcon: icons/pingy.png

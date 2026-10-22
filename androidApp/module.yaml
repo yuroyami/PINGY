@@ -1,0 +1,74 @@
+product: android/app
+
+description: The Pingy Android app. The code and the UI are in the shared module, the JNI shim build is in cpp/.
+
+dependencies:
+  - //shared
+
+settings:
+  kotlin:
+    version: 2.4.21
+  jvm:
+    jdk:
+      version: 21
+    release: 21
+  compose:
+    enabled: true
+    version: 1.13.0-alpha02
+  android:
+    namespace: com.yuroyami.pingy.android
+    # Google Play cannot change the application ID after the first upload.
+    applicationId: com.yuroyami.pingy
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    minSdk: 26
+    targetSdk: 37
+    # Written by `./kotlin do syncAppIdentity` from the app version in shared/module.yaml.
+    versionName: "0.1.0"
+    versionCode: 1000001000
+    # The libpingy_icmp.so ABIs. cpp/ builds the same list (plugins.android-cmake.abis).
+    abiFilters: [ arm64-v8a, armeabi-v7a, x86_64 ]
+    # `./kotlin package -m androidApp` signs the release bundle with the keystore.properties file
+    # at the repository root (storeFile, storePassword, keyAlias, keyPassword). Without the file,
+    # the bundle stays unsigned. Never commit that file.
+    signing:
+      enabled: true
+      propertiesFile: ../keystore.properties
+    resourcePackaging:
+      excludes:
+        - /META-INF/{AL2.0,LGPL2.1}
+        - META-INF/license/**
+        - META-INF/native-image/**
+      pickFirsts:
+        - META-INF/INDEX.LIST
+        - META-INF/versions/9/previous-compilation-data.bin
+        - META-INF/io.netty.versions.properties
+
+plugins:
+  # Builds cpp/ (the JNI shim from shared/native and shared/cinterop@ios/include) into jniLibs/ for
+  # each ABI, and stamps the app inputs, so a change in jniLibs/, res/, the manifest or the R8
+  # rules reaches the next APK. The versions are installed SDK packages, so a build never
+  # downloads a toolchain.
+  android-cmake:
+    enabled: true
+    ndkVersion: 30.0.16248370
+    cmakeVersion: 4.1.2
+    abis: [ arm64-v8a, armeabi-v7a, x86_64 ]
+    sharedSourceDirs: [ ../shared/native, ../shared/cinterop@ios/include ]
+  # Warns before a release build when one of these files can be read by other accounts on this
+  # machine. Only the file modes are read.
+  android-signing:
+    enabled: true
+    privateFiles: [ ../keystore.properties, ../keystore ]
+
+# The Android build reads jniLibs/ when it packages the app, so the CMake build must run first.
+# The signed release builds also check the signing files first.
+# The toolchain marks this `tasks:` block as experimental.
+tasks:
+  buildAndroidDebug:
+    dependsOn: [ ":androidApp:build@android-cmake" ]
+  buildAndroidRelease:
+    dependsOn: [ ":androidApp:build@android-cmake", ":androidApp:check@android-signing" ]
+  bundleAndroid:
+    dependsOn: [ ":androidApp:build@android-cmake", ":androidApp:check@android-signing" ]

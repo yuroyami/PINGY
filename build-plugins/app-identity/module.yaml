@@ -1,0 +1,12 @@
+product: jvm/amper-plugin
+
+description: >-
+  Generates the BuildConfig object with the app identity (name, version, build number, app IDs),
+  checks that the Android and Xcode files carry the same values, and writes them there on request.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.appidentity.AppIdentitySettings
+
+settings:
+  kotlin:
+    version: 2.4.21

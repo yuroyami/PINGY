@@ -1,0 +1,12 @@
+product: jvm/amper-plugin
+
+description: >-
+  Builds the CMake project of an Android app into jniLibs/ with the NDK, one shared library set per
+  ABI, and stamps the app inputs so that the Android build sees their changes.
+
+pluginInfo:
+  settingsClass: com.yuroyami.pingy.buildplugins.androidcmake.AndroidCmakeSettings
+
+settings:
+  kotlin:
+    version: 2.4.21

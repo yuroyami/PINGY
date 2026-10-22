@@ -1,0 +1,22 @@
+tasks:
+  build:
+    action: !com.yuroyami.pingy.buildplugins.androidcmake.buildCmakeProject
+      settings: ${pluginSettings}
+      minSdk: ${module.settings.android.minSdk}
+      # The CMake project. The Android build packages jniLibs/ of the module directory.
+      sourceDir: ${module.rootDir}/cpp
+      jniLibsDir: ${module.rootDir}/jniLibs
+      workDir: ${taskOutputDir}
+  # The toolchain does not rebuild the APK when only jniLibs/, res/, the manifest or the R8 rules
+  # change. This stamp goes into the app's jar, so a change in those files makes the APK build run again.
+  stamp:
+    action: !com.yuroyami.pingy.buildplugins.androidcmake.stampAndroidInputs
+      jniLibsDir: ${tasks.build.action.jniLibsDir}
+      resDir: ${module.rootDir}/res
+      manifest: ${module.rootDir}/src/AndroidManifest.xml
+      proguardRules: ${module.rootDir}/proguard-rules.pro
+      outputDir: ${taskOutputDir}/resources
+
+generated:
+  resources:
+    - directory: ${tasks.stamp.action.outputDir}

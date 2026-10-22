@@ -1,13 +1,9 @@
 *.klib
-.kotlin/
 *.iml
-.gradle
 .idea
 .DS_Store
 build
 captures
-.externalNativeBuild
-.cxx
 local.properties
 xcuserdata
 *.apk
@@ -21,7 +17,6 @@ Thumbs.db
 .classpath
 .project
 .idea/
-.gradle/
 build/
 app/build/
 keystore/
@@ -42,19 +37,21 @@ lbswscale.so
 splpingsrccode/
 .claude/
 
-# Compiled native output belongs in build/, never in src/
-shared/src/jvmMain/resources/native/
+# CMake scratch folders (androidApp/.cxx).
+.cxx/
 
-# The Kotlin framework is embedded directly by a Gradle build phase in the
-# Xcode project, so CocoaPods plays no part. These paths stay ignored in case a
-# stray `pod install` puts them back.
+# The android-cmake plugin writes the JNI shim for each ABI here on every Android build.
+androidApp/jniLibs/
+
+# Android release signing (storeFile, storePassword, keyAlias, keyPassword). Never commit it.
+keystore.properties
+
+# The "Build Kotlin" phase of the Xcode project builds the Kotlin framework, so CocoaPods plays
+# no part. These paths stay ignored in case a stray `pod install` puts them back.
 iosApp/Pods/
 iosApp/Podfile.lock
-iosApp/iosApp.xcworkspace/
+iosApp/*.xcworkspace/
 shared/shared.podspec
-
-# Legal texts are copied into the APK from the repository root at build time.
-androidApp/src/main/assets/legal/
 
 # Internal design notes, kept out of the published repository.
 Playbook/

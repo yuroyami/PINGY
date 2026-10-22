@@ -1,0 +1,26 @@
+tasks:
+  jvmLibrary:
+    action: !com.yuroyami.pingy.buildplugins.icmpnative.buildJvmLibrary
+      source: ${module.rootDir}/${pluginSettings.jniSource}
+      includeDir: ${module.rootDir}/${pluginSettings.includeDir}
+      jdkVersion: ${module.settings.jvm.jdk.version}
+      minMacos: ${pluginSettings.minMacos}
+      outputDir: ${taskOutputDir}/resources
+
+  nativeTest:
+    action: !com.yuroyami.pingy.buildplugins.icmpnative.runNativeTest
+      source: ${module.rootDir}/${pluginSettings.testSource}
+      includeDir: ${module.rootDir}/${pluginSettings.includeDir}
+      workDir: ${taskOutputDir}
+
+generated:
+  resources:
+    # The JVM jar only. The Android and iOS packages get their own builds of the same C code.
+    - directory: ${tasks.jvmLibrary.action.outputDir}
+      fragment:
+        modifier: "@jvm"
+
+checks:
+  # `./kotlin check nativeTest`
+  - name: nativeTest
+    performedBy: nativeTest
