@@ -90,20 +90,34 @@ class ProjectionBudgetTest {
         // history it is never going to draw.
         val ring = fullRing()
         val out = ArrayList<Ping>(256)
+        // One frame time for every call, so each window always covers the same entries.
+        val frameNow = TimeSource.Monotonic.markNow()
 
-        fun medianFor(windowMs: Long): Double {
-            repeat(30) { gatherVisible(ring, TimeSource.Monotonic.markNow(), 0L, windowMs, out) }
-            return medianOf(
-                (1..200).map {
-                    val started = TimeSource.Monotonic.markNow()
-                    gatherVisible(ring, TimeSource.Monotonic.markNow(), 0L, windowMs, out)
-                    started.elapsedNow().inWholeNanoseconds / 1_000.0
-                }
-            )
+        fun timeOnce(windowMs: Long): Double {
+            val started = TimeSource.Monotonic.markNow()
+            gatherVisible(ring, frameNow, 0L, windowMs, out)
+            return started.elapsedNow().inWholeNanoseconds / 1_000.0
         }
 
-        val narrow = medianFor(3_000)
-        val wide = medianFor(30_000)
+        repeat(30) {
+            gatherVisible(ring, frameNow, 0L, 3_000, out)
+            gatherVisible(ring, frameNow, 0L, 30_000, out)
+        }
+        // The samples alternate and swap order each round, so a change in machine load hits both windows alike.
+        val narrowSamples = ArrayList<Double>(200)
+        val wideSamples = ArrayList<Double>(200)
+        repeat(200) { round ->
+            if (round % 2 == 0) {
+                narrowSamples += timeOnce(3_000)
+                wideSamples += timeOnce(30_000)
+            } else {
+                wideSamples += timeOnce(30_000)
+                narrowSamples += timeOnce(3_000)
+            }
+        }
+
+        val narrow = medianOf(narrowSamples)
+        val wide = medianOf(wideSamples)
         println("gatherVisible median: 3s window ${narrow}us, 30s window ${wide}us")
         assertTrue(
             narrow < wide,
