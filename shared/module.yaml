@@ -74,7 +74,7 @@ settings:
     minSdk: 26
   compose:
     enabled: true
-    version: 1.13.0-alpha02
+    version: 1.13.0-beta01
     resources:
       # The package of the existing `Res` imports in the code.
       packageName: pingy.shared.generated.resources
