@@ -45,7 +45,7 @@ import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import com.yuroyami.pingy.ui.main.NeonWordmark
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.Screen
-import com.yuroyami.pingy.generated.BuildConfig
+import kiteconfig.generated.KiteBuildConfig
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import pingy.shared.generated.resources.Inter_Regular
@@ -116,7 +116,7 @@ fun AboutScreenUI() {
 
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "v${BuildConfig.versionName}",
+                text = "v${KiteBuildConfig.versionName}",
                 color = Color(0xFF8A95A3),
                 fontSize = 14.sp,
                 fontFamily = interFont,

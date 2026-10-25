@@ -164,17 +164,31 @@ framework.
 
 **App version**
 
-The app name, version and app IDs live in one place: `plugins.app-identity` in
-`shared/module.yaml`. After a change, write them into the Android module and the
-Xcode project, then commit both files:
+The app name, version and app IDs live in one place:
+`app-identity.module-template.yaml`. [KiteConfig](https://github.com/yuroyami/KiteConfig)
+reads that file and generates `kiteconfig.generated.KiteBuildConfig` for the shared
+code. To release a new version:
+
+1. Change `version` in `app-identity.module-template.yaml`.
+2. Change `versionName` and `versionCode` in `androidApp/module.yaml` to match. The
+   Kotlin Toolchain does not let a plugin set them.
+3. Run `./kotlin do kiteSyncIos`. It writes the version, the build number and the
+   bundle ID into the Xcode project.
+4. Run `./kotlin check kiteAndroid kiteIos`. It fails when the Android or the Xcode
+   values differ from the template, and it prints the values to write.
+5. Commit the changed files.
+
+KiteConfig does not set the app name on each platform. Keep `android:label` in
+`androidApp/src/AndroidManifest.xml` and `PRODUCT_NAME` in the Xcode project equal to
+the template by hand. The desktop installer has its own version (`packageVersion` in
+`desktopApp/module.yaml`), because jpackage needs a first number above 0.
+
+The `kiteconfig` folder holds the KiteConfig plugin module, version 3.0.0. Do not edit
+the files in it. To update KiteConfig, run its install script in the project folder:
 
 ```
-./kotlin do syncAppIdentity
+curl -fsSL https://raw.githubusercontent.com/yuroyami/KiteConfig/main/toolchain/install-kiteconfig.sh | bash
 ```
-
-`./kotlin check appIdentity` fails when the files do not match. The desktop
-installer has its own version (`packageVersion` in `desktopApp/module.yaml`),
-because jpackage needs a first number above 0.
 
 **Legal texts**
 

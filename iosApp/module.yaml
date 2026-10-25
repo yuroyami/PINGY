@@ -4,6 +4,9 @@ description: >-
   The Pingy iOS app. module.xcodeproj holds the bundle ID, the team, the version and the build
   number. The Swift code, Info.plist and the localized permission texts are in src.
 
+apply:
+  - //app-identity.module-template.yaml
+
 dependencies:
   - //shared
 
@@ -13,3 +16,14 @@ settings:
   compose:
     enabled: true
     version: 1.13.0-alpha02
+
+plugins:
+  # `./kotlin do kiteSyncIos` writes the bundle ID, the version and the build number of
+  # app-identity.module-template.yaml into the Xcode project. `./kotlin check kiteIos` fails when
+  # they differ.
+  kiteconfig:
+    ios:
+      xcodeProject: module.xcodeproj
+    # The shared module already has KiteBuildConfig.
+    buildConfig:
+      enabled: false

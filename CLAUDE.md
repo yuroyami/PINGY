@@ -15,5 +15,5 @@ The build uses the Kotlin Toolchain (`./kotlin`, `project.yaml`, `module.yaml`).
 - GitHub's hosted runners drop outbound ICMP, and Linux jobs must widen `net.ipv4.ping_group_range` before the first `./kotlin` step (#31).
 - A changed dependency needs `python3 scripts/verify_dependencies.py --write`, or the dependency check fails.
 - `shared/composeResources/files/legal/` holds copies of the root legal texts. Edit the root files, then run `./kotlin do syncLegalTexts`.
-- The app version lives in `plugins.app-identity` of `shared/module.yaml`. After a change, run `./kotlin do syncAppIdentity`.
+- The app version lives in `app-identity.module-template.yaml`, which KiteConfig reads. After a change, follow the release steps in the README. KiteConfig does not set `versionName` and `versionCode` in `androidApp/module.yaml`, so they change by hand.
 - The `.def` files and `icmp_core.h` live in `shared/cinterop@ios/`. The toolchain ignores a plain `cinterop/` folder, because `shared` also builds Android and the JVM.

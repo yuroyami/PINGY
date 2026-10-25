@@ -2,19 +2,19 @@ modules:
   - androidApp
   - build-plugins/android-cmake
   - build-plugins/android-signing
-  - build-plugins/app-identity
   - build-plugins/desktop-package
   - build-plugins/icmp-native
   - build-plugins/legal-texts
   - desktopApp
   - iosApp
+  - kiteconfig
   - shared
   - tools/android-lint
 
 plugins:
+  - ./kiteconfig
   - //build-plugins/android-cmake
   - //build-plugins/android-signing
-  - //build-plugins/app-identity
   - //build-plugins/desktop-package
   - //build-plugins/icmp-native
   - //build-plugins/legal-texts

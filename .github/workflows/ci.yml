@@ -91,7 +91,7 @@ jobs:
           set -euo pipefail
           mkdir -p build
           ./kotlin test -m shared -p jvm --format=teamcity | tee build/test-jvm.log
-          ./kotlin check nativeTest legalTexts appIdentity
+          ./kotlin check nativeTest legalTexts kiteAndroid kiteIos
 
       - name: Fail unless tests actually ran
         run: python3 .github/scripts/check_test_results.py --teamcity build/test-jvm.log

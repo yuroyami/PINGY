@@ -29,11 +29,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yuroyami.pingy.generated.BuildConfig
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.theme.Paletting
 import com.yuroyami.pingy.ui.Screen
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
+import kiteconfig.generated.KiteBuildConfig
 import org.jetbrains.compose.resources.Font
 import pingy.shared.generated.resources.Inter_Regular
 import pingy.shared.generated.resources.Res
@@ -103,7 +103,7 @@ fun LegalScreenUI() {
         LegalRow(s.sourceCode, interFont, external = true) { uriHandler.openUri(REPO) }
 
         Text(
-            text = "Pingy ${BuildConfig.versionName} · AGPL-3.0",
+            text = "Pingy ${KiteBuildConfig.versionName} · AGPL-3.0",
             color = Color(0xFF7C8794),
             fontSize = 12.sp,
             fontFamily = interFont,

@@ -2,6 +2,9 @@ product: android/app
 
 description: The Pingy Android app. The code and the UI are in the shared module, the JNI shim build is in cpp/.
 
+apply:
+  - //app-identity.module-template.yaml
+
 dependencies:
   - //shared
 
@@ -24,7 +27,9 @@ settings:
       minorApiLevel: 2
     minSdk: 26
     targetSdk: 37
-    # Written by `./kotlin do syncAppIdentity` from the app version in shared/module.yaml.
+    # applicationId, versionName and versionCode must match app-identity.module-template.yaml. The
+    # Kotlin Toolchain does not let a plugin set them, so `./kotlin check kiteAndroid` fails when they
+    # differ and prints the lines to write.
     versionName: "0.1.0"
     versionCode: 1000001000
     # The libpingy_icmp.so ABIs. cpp/ builds the same list (plugins.android-cmake.abis).
@@ -46,6 +51,12 @@ settings:
         - META-INF/io.netty.versions.properties
 
 plugins:
+  kiteconfig:
+    android:
+      checkSettings: true
+    # The shared module already has KiteBuildConfig.
+    buildConfig:
+      enabled: false
   # Builds cpp/ (the JNI shim from shared/native and shared/cinterop@ios/include) into jniLibs/ for
   # each ABI, and stamps the app inputs, so a change in jniLibs/, res/, the manifest or the R8
   # rules reaches the next APK. The versions are installed SDK packages, so a build never

@@ -1,0 +1,15 @@
+# The app identity of Android and iOS. Change the version here, and only here.
+# KiteConfig reads this file. It generates KiteBuildConfig for the shared code and writes the iOS
+# values into the Xcode project (`./kotlin do kiteSyncIos`). `./kotlin check kiteAndroid kiteIos`
+# fails when the Android or the Xcode values differ from this file.
+
+plugins:
+  kiteconfig:
+    enabled: true
+    appName: Pingy
+    # The build number is 1MMMmmmppr (major, minor, patch, rebuild digit): 0.1.0 gives 1000001000.
+    # Raise rebuild (0 to 9) to upload the same version again.
+    version: 0.1.0
+    # Google Play cannot change the application ID after the first upload.
+    appId: com.yuroyami.pingy
+    iosBundleId: com.yuroyami.pingy.ios

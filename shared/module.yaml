@@ -6,6 +6,11 @@ description: >-
   The shared Pingy code and Compose UI for Android, iOS and the desktop app, plus the C core of the
   ICMP transport (cinterop@ios/include/icmp_core.h).
 
+apply:
+  # Generates kiteconfig.generated.KiteBuildConfig (app name, version, build number, app IDs) for
+  # the About screens.
+  - //app-identity.module-template.yaml
+
 dependencies:
   - $libs.kotlin.coroutines.core
   # Date and time, for example a date from an epoch value
@@ -91,20 +96,6 @@ settings@jvm:
         user.home: ../build/tasks/_shared_testJvm/home
 
 plugins:
-  # BuildConfig (app name, version, build number, app IDs) for the About screens, and the
-  # `appIdentity` check that the Android and Xcode files carry the same values.
-  # After a version change, run `./kotlin do syncAppIdentity`.
-  app-identity:
-    enabled: true
-    identity:
-      appName: Pingy
-      version: 0.1.0
-      androidApplicationId: com.yuroyami.pingy
-      iosBundleId: com.yuroyami.pingy.ios
-    buildConfigPackage: com.yuroyami.pingy.generated
-    androidModule: ../androidApp/module.yaml
-    androidManifest: ../androidApp/src/AndroidManifest.xml
-    xcodeProject: ../iosApp/module.xcodeproj/project.pbxproj
   # composeResources/files/legal holds copies of these root files, so every platform ships the same
   # texts. `./kotlin check legalTexts` fails when a copy is not current, and
   # `./kotlin do syncLegalTexts` writes the copies again.

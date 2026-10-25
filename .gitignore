@@ -55,3 +55,6 @@ shared/shared.podspec
 
 # Internal design notes, kept out of the published repository.
 Playbook/
+
+# KiteConfig keeps a backup of project.pbxproj after kiteSyncIos.
+*.kiteconfig.bak

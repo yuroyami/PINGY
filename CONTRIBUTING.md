@@ -8,7 +8,7 @@ Run the local check for every change under `shared/`:
 
 ```bash
 ./kotlin test -m shared -p jvm
-./kotlin check nativeTest legalTexts appIdentity
+./kotlin check nativeTest legalTexts kiteAndroid kiteIos
 ./kotlin task :shared:linkIosSimulatorArm64TestDebug
 ```
 
