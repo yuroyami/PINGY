@@ -29,9 +29,12 @@ LIST = ROOT / "dependency-checksums.txt"
 # "├─── org.jetbrains.kotlin:kotlin-stdlib:2.2.20 -> 2.4.21 (*)".
 NODE = re.compile(r"─── (\S+)(?: -> (\S+))?(.*)$")
 
-# Checksum and signature files from the repository, IDE downloads that no build uses, and the
-# ".flag" markers that the toolchain writes when it unpacks an archive.
-SKIPPED_ENDINGS = (".sha1", ".sha256", ".sha512", ".md5", ".asc", ".lastUpdated", ".flag", "-sources.jar", "-javadoc.jar")
+# Checksum and signature files from the repository, IDE downloads that no build uses (sources, javadoc and
+# the API version data of androidx), and the ".flag" markers that the toolchain writes when it unpacks an archive.
+SKIPPED_ENDINGS = (".sha1", ".sha256", ".sha512", ".md5", ".asc", ".lastUpdated", ".flag", "-sources.jar", "-javadoc.jar", "-versionMetadata.json")
+
+# Hidden files, and the "~" temp files of the toolchain downloader, which can stay behind as empty files.
+SKIPPED_PREFIXES = (".", "~")
 
 
 def cache_root() -> pathlib.Path:
@@ -77,7 +80,7 @@ def library_files(cache: pathlib.Path, coordinates) -> dict[str, pathlib.Path]:
         if not folder.is_dir():
             continue
         for file in folder.iterdir():
-            if file.is_file() and not file.name.startswith(".") and not file.name.endswith(SKIPPED_ENDINGS):
+            if file.is_file() and not file.name.startswith(SKIPPED_PREFIXES) and not file.name.endswith(SKIPPED_ENDINGS):
                 files[file.relative_to(cache).as_posix()] = file
     return files
 

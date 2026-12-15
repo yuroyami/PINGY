@@ -10,14 +10,14 @@ dependencies:
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
   jvm:
     jdk:
       version: 21
     release: 21
   compose:
     enabled: true
-    version: 1.13.0-beta01
+    version: 1.13.0
   android:
     namespace: com.yuroyami.pingy.android
     # Google Play cannot change the application ID after the first upload.

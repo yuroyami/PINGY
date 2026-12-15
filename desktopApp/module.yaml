@@ -11,7 +11,7 @@ dependencies:
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
   jvm:
     jdk:
       version: 21
@@ -19,7 +19,7 @@ settings:
     mainClass: com.yuroyami.pingy.desktop.MainKt
   compose:
     enabled: true
-    version: 1.13.0-beta01
+    version: 1.13.0
 
 plugins:
   # `./kotlin do packageDesktop -m desktopApp` builds the installer of this host: a DMG on macOS,

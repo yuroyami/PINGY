@@ -43,7 +43,7 @@ test-dependencies:
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
     # The code declares expect/actual classes, which need this flag in Kotlin 2.4.
     freeCompilerArgs: [ -Xexpect-actual-classes ]
     optIns:
@@ -74,7 +74,7 @@ settings:
     minSdk: 26
   compose:
     enabled: true
-    version: 1.13.0-beta01
+    version: 1.13.0
     resources:
       # The package of the existing `Res` imports in the code.
       packageName: pingy.shared.generated.resources

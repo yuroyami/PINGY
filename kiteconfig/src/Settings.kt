@@ -42,8 +42,18 @@ interface KiteConfigSettings {
 /** The `plugins: kiteconfig: buildConfig:` block. */
 @Configurable
 interface BuildConfigSettings {
-    /** Whether the module gets the generated object. */
+    /**
+     * Whether the module gets the generated object.
+     * Set it to false in a module that depends on another module with the object.
+     */
     val enabled: Boolean get() = true
+
+    /**
+     * Whether the object holds the app name, the version, the version code, both app ids and the locales.
+     * They need `appId` (or both platform ids) and a whole-number build number.
+     * Set it to false for an object with only [fields].
+     */
+    val includeIdentity: Boolean get() = true
 
     /** The package of the generated object. */
     val packageName: String get() = "kiteconfig.generated"
@@ -61,7 +71,10 @@ interface IosSettings {
     /** The `.xcodeproj` folder, relative to the module folder. Unset, the iOS command and check do nothing. */
     val xcodeProject: String?
 
-    /** The application targets to update. Empty means every application target. */
+    /**
+     * The application target to update, as a list with one name.
+     * Empty means the only application target. A project with several application targets needs the name.
+     */
     val targets: List<String> get() = emptyList()
 }
 
