@@ -19,7 +19,7 @@ private val osName = System.getProperty("os.name").lowercase()
 private val isMac = "mac" in osName
 private val isLinux = "linux" in osName
 
-/** The folder name that NativeIcmpPing looks for: `arm64` or `x86_64`, or null for another CPU. */
+/** The folder name that NativeProbe looks for: `arm64` or `x86_64`, or null for another CPU. */
 private val archDir: String? = System.getProperty("os.arch").lowercase().let {
     when {
         "aarch64" in it || "arm64" in it -> "arm64"
@@ -30,7 +30,7 @@ private val archDir: String? = System.getProperty("os.arch").lowercase().let {
 
 /**
  * Compiles [source] with the host `cc` into `native/<os>-<arch>/libpingy_icmp.<ext>` under [outputDir],
- * where NativeIcmpPing (src@jvm) loads it from the jar. The JNI headers come from a JDK of [jdkVersion].
+ * where NativeProbe (src@jvm) loads it from the jar. The JNI headers come from a JDK of [jdkVersion].
  * On Windows the output stays empty: Winsock has no SOCK_DGRAM ICMP socket, so the JVM reports the
  * library as unavailable there.
  */

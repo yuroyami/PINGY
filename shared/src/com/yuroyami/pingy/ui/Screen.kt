@@ -1,11 +1,13 @@
 package com.yuroyami.pingy.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation3.runtime.NavKey
-import com.yuroyami.pingy.ui.about.AboutScreenUI
-import com.yuroyami.pingy.ui.about.DocumentScreenUI
-import com.yuroyami.pingy.ui.about.LegalScreenUI
-import com.yuroyami.pingy.ui.main.MainScreenUI
+import com.yuroyami.pingy.ui.about.AboutScreen
+import com.yuroyami.pingy.ui.about.DocumentScreen
+import com.yuroyami.pingy.ui.about.LegalScreen
+import com.yuroyami.pingy.ui.cockpit.CockpitScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,7 +23,8 @@ sealed interface Screen : NavKey {
     data object Main : Screen {
         @Composable
         override fun UI() {
-            MainScreenUI()
+            val navigator = LocalNavigator.current
+            CockpitScreen(LocalCockpit.current, onOpenAbout = { navigator.open(About) })
         }
     }
 
@@ -30,7 +33,15 @@ sealed interface Screen : NavKey {
     data object About : Screen {
         @Composable
         override fun UI() {
-            AboutScreenUI()
+            val cockpit = LocalCockpit.current
+            val navigator = LocalNavigator.current
+            val settings by cockpit.settings.collectAsState()
+            AboutScreen(
+                reduceMotion = settings.reduceMotion,
+                onReduceMotion = cockpit::setReduceMotion,
+                onOpenLegal = { navigator.open(Legal) },
+                onBack = navigator::back,
+            )
         }
     }
 
@@ -44,7 +55,8 @@ sealed interface Screen : NavKey {
     data object Legal : Screen {
         @Composable
         override fun UI() {
-            LegalScreenUI()
+            val navigator = LocalNavigator.current
+            LegalScreen(onOpen = navigator::open, onBack = navigator::back)
         }
     }
 
@@ -58,7 +70,7 @@ sealed interface Screen : NavKey {
     data class Document(val path: String, val title: String) : Screen {
         @Composable
         override fun UI() {
-            DocumentScreenUI(this)
+            DocumentScreen(this, onBack = LocalNavigator.current::back)
         }
     }
 }

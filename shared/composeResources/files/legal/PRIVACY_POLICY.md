@@ -1,6 +1,6 @@
 # Pingy Privacy Policy
 
-_Last updated: August 31, 2026_
+_Last updated: December 22, 2026_
 
 Pingy is a network latency monitor built by **yuroyami**. This policy describes
 what the app actually does, read straight from its source code. "We" means the
@@ -41,8 +41,15 @@ send a probe and hide it from the network carrying it.
 Pingy keeps a small preferences file in its own private storage:
 
 - the targets you asked it to remember
-- per-target display settings such as interval, packet size and graph scale
+- per-target settings such as interval, packet size and graph scale
+- whether you paused a target
 - the app-wide graph style and panel layout
+- the "Reduce motion" switch
+
+If Pingy cannot read this file, or can read only a part of it, it keeps the old
+file under another name before it writes a new one. That old file is in the same
+folder, and its name contains `.bak`. It can hold targets that you removed later.
+Pingy never deletes it.
 
 Measurements themselves are held in memory only and are lost when the app
 closes. Nothing is uploaded.
@@ -58,8 +65,9 @@ Where the file lives, and what happens to it, differs by platform:
   application itself, so it stays behind after you delete the app. Remove that
   folder by hand if you want it gone.
 
-Removing a target, or switching "Remember" off for it, drops it from the file
-at the next save.
+Removing a target, or switching "Remember" off for it, drops it from the
+preferences file at the next save. It stays in a `.bak` file that already holds
+it.
 
 ## Diagnostic logs
 
@@ -81,9 +89,16 @@ licenses ships with the app and is in `THIRD_PARTY_NOTICES.md`.
 
 ## Permissions
 
-- **Android**: `INTERNET`, required to send probes. That is the only one.
+- **Android**: `INTERNET`, required to send probes, and `ACCESS_NETWORK_STATE`,
+  required to notice that the device moved to another network. Android grants
+  both at install without a question. Pingy uses no other Android permission.
 - **iOS**: local network access, requested by the system the first time you
   monitor a device on your own network, such as your router.
+
+On every platform, Pingy checks which network the device uses while the app is
+on screen. When the network changes, Pingy opens new sockets for your targets and
+looks up their names again. The check sends nothing, and Pingy stores nothing about
+your networks.
 
 No permission is used for anything other than the features described here.
 

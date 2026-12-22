@@ -24,21 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.Screen
-import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import com.yuroyami.pingy.ui.theme.PingyTheme
 import pingy.shared.generated.resources.Res
 
-/**
- * A legal document, read out of the app's own resources.
- *
- * Every one of these used to open a browser at the project's default branch,
- * which fails exactly when this app is most likely to be open: on a captive
- * portal or a connection that is not working. It also showed the policy for
- * code newer than the installed build.
- */
+/** One legal text from the resources of the app. */
 @Composable
-fun DocumentScreenUI(doc: Screen.Document) {
-    val viewmodel = LocalViewmodel.current
+internal fun DocumentScreen(doc: Screen.Document, onBack: () -> Unit) {
     val s = strings
     val colors = PingyTheme.colors
     val type = PingyTheme.type
@@ -56,11 +47,7 @@ fun DocumentScreenUI(doc: Screen.Document) {
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
         IconButton(
-            onClick = {
-                if (viewmodel.backstack.size > 1) {
-                    viewmodel.backstack.removeAt(viewmodel.backstack.lastIndex)
-                }
-            },
+            onClick = onBack,
             modifier = Modifier.padding(bottom = 4.dp),
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back, tint = colors.label)

@@ -13,10 +13,11 @@ class SettingsWriterTest {
 
     private fun settingsOf(vararg hosts: String) = CockpitSettings(hosts.map { PanelSettings(it) })
 
-    private var gaveUp = 0
+    /** What the writer told about its trouble, in order. */
+    private val failing = mutableListOf<Boolean>()
 
     private fun CockpitScope.writer(store: FakeStore, onDisk: CockpitSettings? = null, copyFirst: Boolean = false) =
-        SettingsWriter(store, process, onDisk, copyFirst) { gaveUp++ }
+        SettingsWriter(store, process, onDisk, copyFirst) { failing += it }
 
     @Test
     fun settings_that_are_already_on_the_disk_are_not_written() = cockpitTest {
@@ -58,7 +59,7 @@ class SettingsWriterTest {
         writer.offer(settingsOf("new"))
         settle()
         assertEquals(listOf(settingsOf("new")), store.writes)
-        assertEquals(0, gaveUp)
+        assertEquals(emptyList(), failing, "one failure is not worth a word")
     }
 
     @Test
@@ -68,10 +69,26 @@ class SettingsWriterTest {
         writer.offer(settingsOf("a"))
         settle()
         assertEquals(4, store.tries)
-        assertEquals(1, gaveUp)
+        assertEquals(listOf(true), failing)
         writer.retry()
         settle()
         assertEquals(listOf(settingsOf("a")), store.writes)
+    }
+
+    @Test
+    fun the_first_save_that_works_ends_the_trouble() = cockpitTest {
+        val store = FakeStore().apply { failingWrites = 8 }
+        val writer = writer(store)
+        writer.offer(settingsOf("a"))
+        settle()
+        writer.offer(settingsOf("b"))
+        settle()
+        assertEquals(listOf(true, true), failing)
+        writer.offer(settingsOf("c"))
+        settle()
+        writer.offer(settingsOf("d"))
+        settle()
+        assertEquals(listOf(true, true, false), failing)
     }
 
     @Test
@@ -101,7 +118,7 @@ class SettingsWriterTest {
         writer.offer(settingsOf("a"))
         settle()
         assertEquals(0, store.tries)
-        assertEquals(1, gaveUp)
+        assertEquals(listOf(true), failing)
 
         store.copyWorks = true
         writer.retry()

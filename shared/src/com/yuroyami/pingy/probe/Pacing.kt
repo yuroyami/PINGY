@@ -6,7 +6,9 @@ import com.yuroyami.pingy.utils.PowerState
 internal object Pacing {
 
     /** A probe without an answer after this time is lost. */
-    const val TIMEOUT_US = 3_000_000L
+    const val TIMEOUT_MS = 3_000
+
+    const val TIMEOUT_US = TIMEOUT_MS * 1_000L
 
     /** Probes of one target that may wait for an answer at the same time. */
     const val MAX_IN_AIR = 64

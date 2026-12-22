@@ -1,5 +1,6 @@
 package com.yuroyami.pingy.ui.harness
 
+import androidx.compose.ui.geometry.Rect
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -73,8 +74,19 @@ class PixelDiff(
         "worst channel $worst at ($worstX, $worstY), $changed of $total pixels changed, $outside outside the tolerance"
 }
 
-/** Compares two pictures. A channel may differ by [tolerance] before its pixel counts as outside. */
-fun diff(a: PixelImage, b: PixelImage, tolerance: Int = 0): PixelDiff {
+/** A part of a picture where a channel may differ by up to [tolerance]. */
+class Near(val bounds: Rect, val tolerance: Int) {
+    fun contains(x: Int, y: Int) = x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
+}
+
+private fun allowed(pixel: Int, width: Int, tolerance: Int, near: Near?): Int =
+    if (near != null && near.contains(pixel % width, pixel / width)) near.tolerance else tolerance
+
+/**
+ * Compares two pictures. A channel may differ by [tolerance], or by the tolerance of [near], before
+ * its pixel counts as outside.
+ */
+fun diff(a: PixelImage, b: PixelImage, tolerance: Int = 0, near: Near? = null): PixelDiff {
     require(a.width == b.width && a.height == b.height) {
         "sizes differ: ${a.width}x${a.height} and ${b.width}x${b.height}"
     }
@@ -89,22 +101,23 @@ fun diff(a: PixelImage, b: PixelImage, tolerance: Int = 0): PixelDiff {
             delta = max(delta, abs((a.rgba[i].toInt() and 0xff) - (b.rgba[i].toInt() and 0xff)))
         }
         if (delta > 0) changed++
-        if (delta > tolerance) outside++
+        if (delta > allowed(pixel, a.width, tolerance, near)) outside++
         if (delta > worst) { worst = delta; worstAt = pixel }
     }
     return PixelDiff(worst, outside, changed, a.width * a.height, worstAt % a.width, worstAt / a.width)
 }
 
 /** A picture of the differences: grey where both agree, red where they do not. */
-fun diffPicture(a: PixelImage, b: PixelImage, tolerance: Int = 0): PixelImage {
+fun diffPicture(a: PixelImage, b: PixelImage, tolerance: Int = 0, near: Near? = null): PixelImage {
     val out = ByteArray(a.rgba.size)
     for (pixel in 0 until a.width * a.height) {
         val i = pixel * 4
         val delta = (0 until 4).maxOf { abs((a.rgba[i + it].toInt() and 0xff) - (b.rgba[i + it].toInt() and 0xff)) }
-        val grey = ((a.rgba[i].toInt() and 0xff) + (a.rgba[i + 1].toInt() and 0xff) + (a.rgba[i + 2].toInt() and 0xff)) / 6
-        out[i] = (if (delta > tolerance) 255 else grey).toByte()
-        out[i + 1] = (if (delta > tolerance) 0 else grey).toByte()
-        out[i + 2] = (if (delta > tolerance) 0 else grey).toByte()
+        val grey = (0 until 3).sumOf { a.rgba[i + it].toInt() and 0xff } / 6
+        val outside = delta > allowed(pixel, a.width, tolerance, near)
+        out[i] = (if (outside) 255 else grey).toByte()
+        out[i + 1] = (if (outside) 0 else grey).toByte()
+        out[i + 2] = (if (outside) 0 else grey).toByte()
         out[i + 3] = -1
     }
     return PixelImage(a.width, a.height, out)

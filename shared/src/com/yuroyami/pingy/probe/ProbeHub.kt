@@ -94,6 +94,8 @@ class ProbeHub internal constructor(
     }
 
     override fun setForeground(foreground: Boolean): Job = post { nowUs ->
+        // The device can move while nothing probes, so a lookup that still runs asked the DNS of an old network.
+        if (foreground) resolver.networkChanged()
         this.foreground = foreground
         targets.forEach { it.follow(nowUs) }
     }

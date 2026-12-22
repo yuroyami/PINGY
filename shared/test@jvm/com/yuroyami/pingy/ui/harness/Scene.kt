@@ -1,14 +1,17 @@
 package com.yuroyami.pingy.ui.harness
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.use
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -27,38 +30,80 @@ data class SceneSize(
 }
 
 /**
- * Draws [content] in a desktop scene with no window, one frame every [frameMs], and returns the
- * frames at [atMs]. Frame time and every `delay` run on [scheduler], so two runs give the same
- * pixels.
+ * [content] in a desktop scene with no window. A test draws it frame by frame, one every [frameMs].
+ *
+ * Frame time and every `delay` run on [scheduler], so two runs give the same pixels.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SceneRun(
+    size: SceneSize,
+    val scheduler: TestCoroutineScheduler = TestCoroutineScheduler(),
+    val frameMs: Long = 16,
+    content: @Composable () -> Unit,
+) : AutoCloseable {
+    val scene = ImageComposeScene(
+        width = size.widthPx,
+        height = size.heightPx,
+        density = Density(size.density, size.fontScale),
+        layoutDirection = size.direction,
+        coroutineContext = UnconfinedTestDispatcher(scheduler),
+        content = content,
+    )
+
+    /** The time of the next frame. */
+    var atMs = 0L
+        private set
+
+    fun frame(): PixelImage {
+        val image = scene.render(atMs * 1_000_000)
+        val picture = PixelImage.of(image)
+        image.close()
+        atMs += frameMs
+        scheduler.advanceTimeBy(frameMs)
+        scheduler.runCurrent()
+        return picture
+    }
+
+    /** Draws the frames of [ms] milliseconds and returns the last one. */
+    fun play(ms: Long): PixelImage {
+        val untilMs = atMs + ms
+        var last = frame()
+        while (atMs < untilMs) last = frame()
+        return last
+    }
+
+    /** True when the content wants to be drawn again. A frame loop asks for the next frame at once. */
+    fun wantsFrame(): Boolean {
+        Snapshot.sendApplyNotifications()
+        return scene.hasInvalidations()
+    }
+
+    fun touch(type: PointerEventType, x: Float, y: Float) =
+        scene.sendPointerEvent(type, Offset(x, y), timeMillis = atMs, type = PointerType.Touch)
+
+    override fun close() = scene.close()
+}
+
+/**
+ * The frames of [content] at [atMs], in a scene that starts at 0.
  *
  * [onFrame] runs before each frame with the scene and the frame time in milliseconds.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 fun renderFrames(
     size: SceneSize,
     atMs: List<Long>,
-    frameMs: Long = 16,
     scheduler: TestCoroutineScheduler = TestCoroutineScheduler(),
     onFrame: (ImageComposeScene, Long) -> Unit = { _, _ -> },
     content: @Composable () -> Unit,
-): List<PixelImage> = ImageComposeScene(
-    width = size.widthPx,
-    height = size.heightPx,
-    density = Density(size.density, size.fontScale),
-    layoutDirection = size.direction,
-    coroutineContext = UnconfinedTestDispatcher(scheduler),
-    content = content,
-).use { scene ->
+): List<PixelImage> = SceneRun(size, scheduler, content = content).use { run ->
     val pictures = ArrayList<PixelImage>()
-    for (at in 0..atMs.max() step frameMs) {
-        onFrame(scene, at)
-        val image = scene.render(at * 1_000_000)
-        if (at in atMs) pictures += PixelImage.of(image)
-        image.close()
-        scheduler.advanceTimeBy(frameMs)
-        scheduler.runCurrent()
+    while (run.atMs <= atMs.max()) {
+        val now = run.atMs
+        onFrame(run.scene, now)
+        val picture = run.frame()
+        if (now in atMs) pictures += picture
     }
-    check(pictures.size == atMs.size) { "$atMs is not on a step of $frameMs ms" }
+    check(pictures.size == atMs.size) { "$atMs is not on the frame times" }
     pictures
 }
 
@@ -73,11 +118,17 @@ fun renderScene(
     .single()
 
 /** The first node on screen that [matches], in any semantics tree of the scene. */
-private fun ImageComposeScene.findNode(matches: (SemanticsNode) -> Boolean): SemanticsNode? {
+fun ImageComposeScene.findNode(matches: (SemanticsNode) -> Boolean): SemanticsNode? {
     fun search(node: SemanticsNode): SemanticsNode? =
         if (matches(node)) node else node.children.firstNotNullOfOrNull(::search)
     return semanticsOwners.firstNotNullOfOrNull { search(it.unmergedRootSemanticsNode) }
 }
+
+/** The graph of [host]. Its description starts with the host. */
+fun ImageComposeScene.graphOf(host: String): SemanticsNode =
+    findNode { node ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$host. ") } == true
+    } ?: error("no graph of $host")
 
 /** Presses the control that a screen reader calls [label]. */
 fun ImageComposeScene.press(label: String) {

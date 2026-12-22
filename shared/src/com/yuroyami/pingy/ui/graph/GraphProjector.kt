@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.yuroyami.pingy.GraphStyle
 import com.yuroyami.pingy.logic.PingKind
 import com.yuroyami.pingy.probe.SampleWindow
-import com.yuroyami.pingy.utils.PING_TIMEOUT_MS
+import com.yuroyami.pingy.probe.Pacing
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -18,7 +18,7 @@ private const val BIRTH_BRIGHTEN = 0.35f
 
 /** A waiting bar is drawn softer than a measured one, and fades out before its deadline. */
 private const val WAITING_PRESENCE = 0.75f
-private const val FADE_START_MS = PING_TIMEOUT_MS * 2f / 3f
+private const val FADE_START_MS = Pacing.TIMEOUT_MS * 2f / 3f
 
 /**
  * Turns samples into the slots of one frame. It draws nothing and, once the arrays fit the canvas,
@@ -126,7 +126,7 @@ internal class GraphProjector(
                 continue
             }
             val exactLevel = if (kind == PingKind.REPLY) outcome.rttUs / 1_000f
-                             else age.coerceIn(0f, PING_TIMEOUT_MS.toFloat())
+                             else age.coerceIn(0f, Pacing.TIMEOUT_MS.toFloat())
             val level = if (kind == PingKind.REPLY) exactLevel.roundToInt() else exactLevel.toInt()
             out.levelMs[slot] = level
 
@@ -150,7 +150,7 @@ internal class GraphProjector(
     /** 1 until two thirds of the deadline, then down to 0 at the deadline. */
     private fun fade(ageMs: Float): Float =
         if (ageMs <= FADE_START_MS) 1f
-        else (1f - (ageMs - FADE_START_MS) / (PING_TIMEOUT_MS - FADE_START_MS)).coerceIn(0f, 1f)
+        else (1f - (ageMs - FADE_START_MS) / (Pacing.TIMEOUT_MS - FADE_START_MS)).coerceIn(0f, 1f)
 
     private fun putColor(out: GraphFrame, slot: Int, level: Int) {
         out.argb[slot] = if (out.waiting[slot]) colors.waitingArgb(level) else colors.replyArgb(level)

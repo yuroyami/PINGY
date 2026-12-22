@@ -27,14 +27,18 @@ class Notices {
     private val waiting = mutableListOf<Notice>()
     private var lastId = 0L
 
-    fun post(text: (Strings) -> String) = show(text, null, NoticeRank.INFO)
+    fun post(text: (Strings) -> String) {
+        show(text, null, NoticeRank.INFO)
+    }
 
-    fun postAction(text: (Strings) -> String, label: (Strings) -> String, run: () -> Unit) =
+    /** Returns the id for [withdraw]. */
+    fun postAction(text: (Strings) -> String, label: (Strings) -> String, run: () -> Unit): Long =
         show(text, NoticeAction(label, run), NoticeRank.ACTION)
 
     /** Undo is offered once, so only the next Undo may take its place. */
-    fun postUndo(text: (Strings) -> String, undo: () -> Unit) =
+    fun postUndo(text: (Strings) -> String, undo: () -> Unit) {
         show(text, NoticeAction({ it.undo }, undo), NoticeRank.UNDO)
+    }
 
     /** Does nothing when [id] is no longer on screen. */
     fun dismiss(id: Long) {
@@ -44,16 +48,23 @@ class Notices {
         current.value = next
     }
 
-    private fun show(text: (Strings) -> String, action: NoticeAction?, rank: NoticeRank) {
+    /** Takes back a notice that is no longer true, on screen or waiting. */
+    fun withdraw(id: Long) {
+        waiting.removeAll { it.id == id }
+        dismiss(id)
+    }
+
+    private fun show(text: (Strings) -> String, action: NoticeAction?, rank: NoticeRank): Long {
         val notice = Notice(++lastId, text, action, rank)
         val shown = current.value
         if (shown != null && shown.rank > rank) {
             hold(notice)
-            return
+            return notice.id
         }
         // A failed save is still true after an Undo, so it comes back later.
         if (shown != null && shown.rank == NoticeRank.ACTION && rank == NoticeRank.UNDO) hold(shown)
         current.value = notice
+        return notice.id
     }
 
     private fun hold(notice: Notice) {

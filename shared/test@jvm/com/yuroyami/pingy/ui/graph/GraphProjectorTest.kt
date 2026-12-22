@@ -137,6 +137,36 @@ class GraphProjectorTest {
         assertEquals(0f, presence(3_000))
     }
 
+    /** A stop writes this sample at its own moment, and a paused graph ends there. */
+    @Test
+    fun the_sample_at_the_end_of_a_pause_draws_nothing_and_moves_nothing() {
+        for (style in GraphStyle.entries) for (seed in 1..20) {
+            val samples = samplesBeforeTheEnd(seed)
+            val before = project(TestHistory(samples), bars.copy(style = style))
+            val paused = project(
+                TestHistory(samples + TestSample(ageUs = 0, PingKind.UNOBSERVED)), bars.copy(style = style),
+            )
+            val last = before.count
+            assertEquals(last + 1, paused.count)
+            assertEquals(0f, paused.height[last])
+            assertEquals(500f, paused.startX[last])
+            for (slot in 0 until last) {
+                assertEquals(before.startX[slot] to before.endX[slot], paused.startX[slot] to paused.endX[slot])
+                assertEquals(before.height[slot] to before.presence[slot], paused.height[slot] to paused.presence[slot])
+                assertEquals(before.argb[slot] to before.slopes(slot), paused.argb[slot] to paused.slopes(slot))
+            }
+            assertEquals(before.peak to before.newest, paused.peak to paused.newest)
+        }
+    }
+
+    private fun samplesBeforeTheEnd(seed: Int): List<TestSample> {
+        val random = Random(seed)
+        return (6_000 downTo 20 step 40).map { ageMs ->
+            val kind = if (random.nextInt(6) == 0) PingKind.TIMEOUT else PingKind.REPLY
+            TestSample(ageMs * 1_000L, kind, rttUs = random.nextInt(1_000, 900_000))
+        } + TestSample(ageUs = 10_000, PingKind.PENDING)
+    }
+
     @Test
     fun a_window_shorter_than_the_deadline_is_widened() {
         assertEquals(3_000L, bars.copy(timeframeMs = 1_000).windowMs)

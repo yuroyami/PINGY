@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 
 /** What the shutdown hook of the desktop app runs. */
 class FlushOnExitTest {
@@ -18,7 +19,7 @@ class FlushOnExitTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined + Job())
 
     private fun withCockpit(store: SettingsStore, body: (Cockpit) -> Unit) = try {
-        body(Cockpit(store, FakeRunner(), scope, scope))
+        body(Cockpit(store, FakeRunner(), emptyFlow(), scope, scope))
     } finally {
         scope.cancel()
     }

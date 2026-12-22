@@ -73,4 +73,27 @@ class NoticesTest {
         notices.dismiss(old)
         assertEquals("second", shown)
     }
+
+    @Test
+    fun a_notice_that_is_no_longer_true_goes_away_on_screen_and_while_it_waits() {
+        val shownOne = saveFailed()
+        notices.withdraw(shownOne)
+        assertNull(shown)
+
+        val waitingOne = saveFailed()
+        notices.postUndo({ "removed" }) {}
+        notices.withdraw(waitingOne)
+        assertEquals("removed", shown)
+        dismiss()
+        assertNull(shown)
+    }
+
+    @Test
+    fun taking_back_a_notice_leaves_a_newer_one_alone() {
+        val old = saveFailed()
+        dismiss()
+        notices.postAction({ "clear" }, { it.retry }) {}
+        notices.withdraw(old)
+        assertEquals("clear", shown)
+    }
 }

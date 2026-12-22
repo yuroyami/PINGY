@@ -64,8 +64,11 @@ leaves your device beyond those probes. Targets you mark as remembered are store
 locally in app-private storage. Full details in
 [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
-Android asks for one permission, `INTERNET`. No
-credentials or keystore files are ever committed: `local.properties`,
+The Android app has two permissions, and Android grants both at install without a
+question: `INTERNET` to send probes, and `ACCESS_NETWORK_STATE` to notice that the
+device moved to another network.
+
+No credentials or keystore files are ever committed: `local.properties`,
 `keystore.properties`, `*.jks`, and the `keystore/` directory are all `.gitignore`d.
 
 ## Building

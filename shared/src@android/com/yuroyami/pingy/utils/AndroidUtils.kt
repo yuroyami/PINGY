@@ -8,25 +8,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 
 /**
- * Apply the PINGY-specific window chrome: edge-to-edge layout (content drawn
- * under the status and navigation bars) and display-cutout tolerance on P+.
+ * Draws the app under the system bars and into the display cutout. Call it before setContent.
  *
- * The screen is deliberately NOT forced awake. Holding FLAG_KEEP_SCREEN_ON for
- * the whole app lifetime would drain the battery and heat the device with
- * nothing telling the user why, so keeping the display on is opt-in per session
- * via [setKeepScreenOn].
- *
- * Must run before setContent in [ComponentActivity.onCreate], because later
- * insets already reference the decor state this sets up.
+ * The screen may still turn off, because a screen that stays on costs battery.
  */
 fun ComponentActivity.applyActivityUiProperties() {
-    // Edge-to-edge, with the bar style stated explicitly.
-    //
-    // The default `enableEdgeToEdge()` picks icon contrast from the SYSTEM
-    // theme, not from what the app actually paints. Pingy's cockpit is always
-    // near-black, so on a phone set to light mode that means black status icons
-    // on a black background: the clock and signal bars disappear. Forcing the
-    // dark-scrim style ties the icons to the app's own surface.
+    // The default style follows the theme of the phone. Pingy is always dark, so a phone in light
+    // mode would get black status icons on black.
     enableEdgeToEdge(
         statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -36,14 +24,4 @@ fun ComponentActivity.applyActivityUiProperties() {
         window.attributes.layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
-
-}
-
-/**
- * Hold the screen awake only while the user has asked for it. Always paired
- * with a clear on pause, so backgrounding the app can never leave the flag set.
- */
-fun ComponentActivity.setKeepScreenOn(enabled: Boolean) {
-    if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }

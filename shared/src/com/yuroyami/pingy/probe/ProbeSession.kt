@@ -144,11 +144,12 @@ internal class ProbeSession(
     fun networkChanged(nowUs: Long) {
         if (!running) return
         retireLink(silenceIsLoss = false)
-        addresses = addresses.sortedBy { ':' in it }
         beginAfresh(nowUs)
     }
 
     private fun beginAfresh(nowUs: Long) {
+        // IPv6 can be in use because an older network had no way to IPv4.
+        addresses = addresses.sortedBy { ':' in it }
         fault = null
         faultRecorded = false
         failures = 0

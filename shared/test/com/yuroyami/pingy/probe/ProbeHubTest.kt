@@ -474,6 +474,53 @@ class ProbeHubTest {
     }
 
     @Test
+    fun a_return_on_another_network_opens_one_socket_and_ignores_the_old_dns() {
+        rig.holdLookups = true
+        val target = rig.add(NAME)
+        rig.runFor(100)
+        rig.hub.setForeground(false)
+        rig.runFor(100)
+        rig.hub.setForeground(true)
+        rig.runFor(100)
+        assertEquals(2, rig.lookups.size, "the lookup of the old network still runs")
+
+        net.dns = { listOf("198.51.100.1") }
+        rig.lookups.removeLast()()
+        rig.runFor(500)
+        net.dns = { listOf(LITERAL) }
+        rig.lookups.removeFirst()()
+        rig.runFor(500)
+        assertEquals("198.51.100.1", target.status.value.address)
+        assertEquals(1, net.sockets.size)
+    }
+
+    @Test
+    fun a_return_on_a_network_with_ipv4_leaves_ipv6() {
+        net.dns = { listOf(LITERAL, "2001:db8::1") }
+        net.openError = { if (':' in it) 0 else FakeNet.NO_ROUTE }
+        val target = rig.add(NAME)
+        rig.runFor(1_000)
+        assertEquals("2001:db8::1", target.status.value.address)
+        rig.hub.setForeground(false)
+        rig.runFor(100)
+        net.openError = { 0 }
+        rig.hub.setForeground(true)
+        rig.runFor(1_000)
+        assertEquals(LITERAL, target.status.value.address)
+        assertEquals(2, net.sockets.size)
+    }
+
+    @Test
+    fun a_second_report_of_the_foreground_asks_nobody_again() {
+        rig.holdLookups = true
+        rig.add(NAME)
+        rig.runFor(100)
+        rig.hub.setForeground(true)
+        rig.runFor(100)
+        assertEquals(1, rig.lookups.size)
+    }
+
+    @Test
     fun a_choice_made_in_the_background_counts() {
         val target = rig.add(LITERAL, active = false)
         rig.hub.setForeground(false)

@@ -31,23 +31,8 @@ static void make_reply(uint8_t *buf, int len) {
     pingy_put_u16(buf + 2, pingy_checksum(buf, len));
 }
 
-static void test_wire_size(void) {
-    uint8_t buf[PINGY_ICMP_HDR + PINGY_MAX_PAYLOAD];
-    const int n = pingy_build_request(buf, (int)sizeof(buf), 0xABCDEF0123456789ULL, 7, 32);
-    check(n == 40, "a 32 byte payload builds a 40 byte packet, not sizeof(struct icmp)");
-    check(buf[0] == ICMP_ECHO && buf[1] == 0, "type is echo request and code is zero");
-    check(pingy_get_u16(buf + 6) == 7, "the header carries the sequence");
-    check(memcmp(buf + PINGY_ICMP_HDR, "PGY1", 4) == 0, "the payload starts with the magic");
-    check(pingy_get_u64(buf + PINGY_ICMP_HDR + 4) == 0xABCDEF0123456789ULL, "the session nonce is echoed into the payload");
-
-    check(pingy_build_request(buf, (int)sizeof(buf), 1, 1, 15) < 0, "a payload under the identity block is refused");
-    check(pingy_build_request(buf, (int)sizeof(buf), 1, 1, 481) < 0, "a payload over the wire maximum is refused");
-    check(pingy_build_request(buf, 8, 1, 1, 32) < 0, "a buffer too small to hold the packet is refused");
-}
-
 static void test_checksum_alignment(void) {
-    /* One byte in, so every 16 bit read the old implementation did would be
-     * misaligned. UBSan traps on that; the bytewise version does not care. */
+    /* One byte in, so UBSan stops a checksum that reads 16 bits at a time. */
     uint8_t backing[64];
     uint8_t *odd = backing + 1;
     for (int i = 0; i < 41; i++) odd[i] = (uint8_t)(i * 7 + 3);
@@ -62,79 +47,6 @@ static void test_checksum_alignment(void) {
     check(pingy_checksum(aligned, 40) != pingy_checksum(aligned, 41),
           "the trailing odd byte actually takes part in the sum");
 }
-
-static void test_parser(void) {
-    const uint64_t session = 0x1122334455667788ULL;
-    uint8_t buf[PINGY_ICMP_HDR + PINGY_MAX_PAYLOAD];
-    const int n = pingy_build_request(buf, (int)sizeof(buf), session, 42, 32);
-    make_reply(buf, n);
-
-    uint16_t seq = 0;
-    check(pingy_parse_reply(buf, n, session, &seq) == 0 && seq == 42, "our own reply is accepted with its sequence");
-
-    check(pingy_parse_reply(buf, n, session + 1, &seq) != 0, "a reply carrying a foreign session is refused");
-
-    uint8_t bad_type[sizeof(buf)];
-    memcpy(bad_type, buf, (size_t)n);
-    bad_type[1] = 3;
-    check(pingy_parse_reply(bad_type, n, session, &seq) != 0, "a non zero code is refused");
-
-    uint8_t corrupt[sizeof(buf)];
-    memcpy(corrupt, buf, (size_t)n);
-    corrupt[20] ^= 0xFF;
-    check(pingy_parse_reply(corrupt, n, session, &seq) != 0, "a corrupted body fails the checksum");
-
-    for (int len = 0; len < n; len++) {
-        if (pingy_parse_reply(buf, len, session, &seq) == 0) {
-            check(0, "a truncated datagram was accepted");
-            return;
-        }
-    }
-    check(1, "every truncation of a valid reply is refused");
-
-    uint8_t mismatch[sizeof(buf)];
-    memcpy(mismatch, buf, (size_t)n);
-    pingy_put_u16(mismatch + PINGY_ICMP_HDR + 12, 43);
-    pingy_put_u16(mismatch + 2, 0);
-    pingy_put_u16(mismatch + 2, pingy_checksum(mismatch, n));
-    check(pingy_parse_reply(mismatch, n, session, &seq) != 0, "a header and payload sequence that disagree are refused");
-}
-
-static void test_resolution(void) {
-    char ip[INET_ADDRSTRLEN];
-    check(pingy_resolve_host("127.0.0.1", ip, (int)sizeof(ip)) == 0 && strcmp(ip, "127.0.0.1") == 0,
-          "an IPv4 literal short circuits DNS");
-    check(pingy_resolve_host("::1", ip, (int)sizeof(ip)) != 0, "an IPv6 literal is not resolvable on the IPv4 path");
-}
-
-static void test_socket_flags(void) {
-    const int fd = pingy_open_socket("127.0.0.1");
-    if (fd < 0) {
-        printf("  skip  socket flags (unprivileged ICMP unavailable here, errno %d)\n", -fd);
-        return;
-    }
-    const int fdflags = fcntl(fd, F_GETFD, 0);
-    const int flflags = fcntl(fd, F_GETFL, 0);
-    check((fdflags & FD_CLOEXEC) != 0, "the probe socket is close on exec");
-    check((flflags & O_NONBLOCK) != 0, "the probe socket is non blocking");
-
-    const int64_t sent = pingy_send_probe(fd, 0x5A5A5A5AL, 1, 32);
-    check(sent > 0, "a probe to loopback leaves within the send budget");
-
-    const int64_t packed = pingy_await_reply(fd, 0x5A5A5A5AL, 1000);
-    check(packed >= 0, "loopback answers its own echo");
-    if (packed >= 0) check((packed & 0xFFFF) == 1, "the reply carries the sequence we sent");
-
-    pingy_close_socket(fd);
-}
-
-static void test_send_rejects_a_dead_descriptor(void) {
-    check(pingy_send_probe(-1, 1, 1, 32) < 0, "sending on a closed descriptor fails rather than blocking");
-    check(pingy_await_reply(-1, 1, 10) == PINGY_AWAIT_NOTHING, "waiting on a closed descriptor returns at once");
-    check(pingy_open_socket(NULL) < 0, "a null address is refused");
-}
-
-/* ----------------------------------------------------------- batch contract */
 
 static const int64_t NONCE = 0x1234567890ABCDEFLL;
 
@@ -191,6 +103,11 @@ static void test_reply_parser(void) {
     int truncated = 0;
     for (int len = 0; len < n; len++) truncated += parse(m, len, 0, e);
     check(truncated == 0, "every truncation of a valid reply is refused");
+
+    m[1] = 3;
+    pingy_put_u16(m + 2, 0);
+    pingy_put_u16(m + 2, pingy_checksum(m, n));
+    check(parse(m, n, 0, e) == 0, "a reply with a code is refused");
 
     make_echo_reply(m, NONCE + 1, 1, 32);
     check(parse(m, n, 0, e) == 0, "a reply to another socket is refused");
@@ -252,6 +169,23 @@ static void test_addresses(void) {
     check(pingy_resolve(NULL, out, (int)sizeof(out)) == 0, "a null host has no address");
     check(pingy_open("not-an-address") == -EINVAL && pingy_open(NULL) == -EINVAL,
           "a name is refused without asking DNS");
+}
+
+static void test_source_address(void) {
+    char out[64], again[64];
+    for (int v6 = 0; v6 <= 1; v6++) {
+        const int found = pingy_source_address(v6, out, (int)sizeof(out));
+        if (!found) {
+            check(out[0] == 0, "without a route there is no source address");
+            continue;
+        }
+        check((strchr(out, ':') != NULL) == (v6 == 1), "the source address is of the family that was asked for");
+        check(strcmp(out, "0.0.0.0") != 0 && strcmp(out, "::") != 0, "the source address is a real one");
+        check(pingy_source_address(v6, again, (int)sizeof(again)) == 1 && strcmp(out, again) == 0,
+              "the same network gives the same source address");
+        check(pingy_source_address(v6, out, 2) == 0 && out[0] == 0, "a source address needs room");
+    }
+    check(pingy_source_address(0, NULL, 64) == 0, "a source address needs a buffer");
 }
 
 /*
@@ -400,17 +334,13 @@ static void test_batch_sockets(void) {
 
 int main(void) {
     printf("icmp_core protocol tests\n");
-    test_wire_size();
     test_checksum_alignment();
-    test_parser();
-    test_resolution();
-    test_socket_flags();
-    test_send_rejects_a_dead_descriptor();
     test_echo_format();
     test_reply_parser();
     test_quoted_probe();
     test_errno_classes();
     test_addresses();
+    test_source_address();
     test_batch_sockets();
 
     if (failures == 0) {

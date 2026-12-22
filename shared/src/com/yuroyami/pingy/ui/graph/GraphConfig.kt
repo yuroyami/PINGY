@@ -2,7 +2,7 @@ package com.yuroyami.pingy.ui.graph
 
 import androidx.compose.runtime.Immutable
 import com.yuroyami.pingy.GraphStyle
-import com.yuroyami.pingy.utils.PING_TIMEOUT_MS
+import com.yuroyami.pingy.probe.Pacing
 
 /** What the settings deck decides about one graph. */
 @Immutable
@@ -15,7 +15,7 @@ internal data class GraphConfig(
     val timeframeMs: Long,
 ) {
     /** The time across the canvas. A waiting probe always fits in it until its deadline. */
-    val windowMs: Long get() = timeframeMs.coerceAtLeast(PING_TIMEOUT_MS.toLong())
+    val windowMs: Long get() = timeframeMs.coerceAtLeast(Pacing.TIMEOUT_MS.toLong())
 }
 
 /** Drawing rules that change pixels. Each one is off until its new picture is approved. */
@@ -29,4 +29,6 @@ internal data class GraphRules(
     val exactAges: Boolean = false,
     /** The finger picks the bar under it. When off, it picks the bar whose start is nearest. */
     val containmentPick: Boolean = true,
+    /** A panel that opens while it is paused shows the statistics of its graph. When off, it shows dashes. */
+    val pausedStats: Boolean = false,
 )

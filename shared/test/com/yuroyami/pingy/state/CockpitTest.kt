@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 class CockpitTest {
 
@@ -70,7 +72,7 @@ class CockpitTest {
     @Test
     fun nothing_probes_before_the_shell_reports_the_foreground() = cockpitTest {
         val runner = FakeRunner()
-        Cockpit(FakeStore(saved("1.1.1.1")), runner, process, process)
+        Cockpit(FakeStore(saved("1.1.1.1")), runner, emptyFlow(), process, process)
         settle()
         assertEquals(1, runner.probes.size)
         assertEquals(emptyList(), runner.sending)
@@ -208,6 +210,24 @@ class CockpitTest {
         assertEquals(EnStrings.saveFailed, app.noticeText, "the failed save still has to be told")
     }
 
+    @Test
+    fun a_failed_save_is_no_longer_told_after_a_later_one_works() = cockpitTest {
+        val store = FakeStore(saved("1.1.1.1", "8.8.8.8")).apply { failingWrites = 8 }
+        val app = launchApp(store)
+        settle()
+        app.cockpit.setLayout(PanelLayout.GRID)
+        settle()
+        assertEquals(EnStrings.saveFailed, app.noticeText)
+        app.cockpit.remove("8.8.8.8")
+        settle()
+        app.cockpit.edit("1.1.1.1") { it.copy(roof = 300) }
+        settle()
+        assertEquals(1, store.writes.size)
+        assertTrue(app.noticeText.orEmpty().contains("8.8.8.8"), "the Undo has to stay")
+        app.cockpit.notices.dismiss(checkNotNull(app.notice).id)
+        assertNull(app.notice, "the settings are saved by now")
+    }
+
     // Panels
 
     @Test
@@ -268,11 +288,12 @@ class CockpitTest {
         val app = launchApp(FakeStore(saved("1.1.1.1")))
         settle()
         val session = app.cockpit.panels.value.single().session
-        session.expanded.value = false
+        session.toggleDeck()
         app.cockpit.edit("1.1.1.1") { it.copy(intervalMs = 250, packetSize = 64, host = "other") }
         assertEquals(ProbeSettings(250, 64), app.runner.probes.single().settings)
         assertEquals(session, app.cockpit.panels.value.single().session, "the graph and the deck must stay")
         assertEquals(listOf("1.1.1.1"), app.hosts)
+        assertEquals(Deck.CLOSED, session.deck.value)
     }
 
     @Test
@@ -329,6 +350,35 @@ class CockpitTest {
         closing.complete()
         settle()
         assertTrue(released)
+    }
+
+    @Test
+    fun the_network_is_watched_only_in_the_foreground() = cockpitTest {
+        val changes = MutableSharedFlow<Unit>()
+        val app = launchApp(FakeStore(saved("1.1.1.1")), networkChanges = changes)
+        repeat(2) { app.cockpit.enterForeground() }
+        settle()
+        assertEquals(1, changes.subscriptionCount.value, "one watcher is enough")
+        assertEquals(0, app.runner.networkChanges, "the start opens every socket already")
+        changes.emit(Unit)
+        settle()
+        assertEquals(1, app.runner.networkChanges)
+
+        app.cockpit.leaveForeground()
+        settle()
+        assertEquals(0, changes.subscriptionCount.value)
+        app.cockpit.enterForeground()
+        settle()
+        assertEquals(1, changes.subscriptionCount.value)
+        assertEquals(1, app.runner.networkChanges, "a return opens every socket already")
+    }
+
+    @Test
+    fun a_start_in_the_background_watches_no_network() = cockpitTest {
+        val changes = MutableSharedFlow<Unit>()
+        Cockpit(FakeStore(), FakeRunner(), changes, process, process)
+        settle()
+        assertEquals(0, changes.subscriptionCount.value)
     }
 
     @Test

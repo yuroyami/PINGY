@@ -12,13 +12,15 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.GraphStyle
 import com.yuroyami.pingy.i18n.Strings
 import com.yuroyami.pingy.logic.PingKind
 import com.yuroyami.pingy.probe.SampleWindow
-import com.yuroyami.pingy.ui.main.components.formatShortAge
+import com.yuroyami.pingy.ui.common.leftToRight
+import com.yuroyami.pingy.ui.common.formatShortAge
 import com.yuroyami.pingy.ui.theme.PingyColors
 
 /** The line under the finger, the marked sample, and the chip that says what the sample was. */
@@ -29,6 +31,7 @@ internal class ScrubPainter(
     private val table: PingColorTable,
     private val strings: Strings,
     textScale: Float,
+    private val line: LayoutDirection,
 ) {
     private val style = TextStyle(color = colors.chipText, fontSize = (12 * textScale).sp, fontFamily = family)
     private var chip: TextLayoutResult? = null
@@ -84,11 +87,11 @@ internal class ScrubPainter(
         drawText(text, topLeft = Offset(topLeft.x + padX, topLeft.y + padY))
     }
 
-    private fun describe(frame: GraphFrame, samples: SampleWindow, slot: Int): String {
+    internal fun describe(frame: GraphFrame, samples: SampleWindow, slot: Int): String {
         val outcome = samples.outcome(frame.sample[slot])
-        val age = formatShortAge(frame.ageMs[slot].toLong())
+        val age = leftToRight(formatShortAge(frame.ageMs[slot].toLong()), line)
         return when (outcome.kind) {
-            PingKind.REPLY -> "${frame.levelMs[slot]} ms · $age"
+            PingKind.REPLY -> "${leftToRight("${frame.levelMs[slot]} ms", line)} · $age"
             PingKind.PENDING -> "${strings.inspectInFlight} · $age"
             PingKind.TIMEOUT -> "${strings.inspectTimeout} · $age"
             PingKind.INTERRUPTED -> "${strings.inspectInterrupted} · $age"

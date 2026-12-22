@@ -154,7 +154,7 @@ class GraphCostTest {
         val renderer = GraphRenderer(table, CockpitColors, GraphRules())
         val measurer = measurer(cache = 0)
         val hud = HudPainter(measurer, FontFamily.Default, CockpitColors, "1.1.1.1", 1f)
-        val scrub = ScrubPainter(measurer, FontFamily.Default, CockpitColors, table, EnStrings, 1f)
+        val scrub = ScrubPainter(measurer, FontFamily.Default, CockpitColors, table, EnStrings, 1f, LayoutDirection.Ltr)
         val config = GraphConfig(style, 1_000, 15f, 5_000)
         val time = object : GraphTime {
             override var frameMs = 0L

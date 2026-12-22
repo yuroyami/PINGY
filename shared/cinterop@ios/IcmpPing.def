@@ -10,30 +10,7 @@ language = C
 ---
 #include "icmp_core.h"
 
-/* Thin named wrappers. cinterop exports these into Kotlin; the core stays
- * JNI-free and platform-neutral. */
-
-static inline int open_icmp_socket_connected(const char *ipv4) {
-    return pingy_open_socket(ipv4);
-}
-
-static inline void close_icmp_socket(int fd) {
-    pingy_close_socket(fd);
-}
-
-static inline int64_t icmp_send_probe(int fd, int64_t session, int seq, int payload_size) {
-    return pingy_send_probe(fd, session, seq, payload_size);
-}
-
-static inline int64_t icmp_await_reply(int fd, int64_t session, int budget_ms) {
-    return pingy_await_reply(fd, session, budget_ms);
-}
-
-static inline int resolve_host(const char *hostname, char *ip_buf, int ip_buf_size) {
-    return pingy_resolve_host(hostname, ip_buf, ip_buf_size);
-}
-
-/* The batch contract, for ProbeNet.ios.kt. */
+/* cinterop exports these names to Kotlin. ProbeNet.ios.kt calls them. */
 
 static inline int64_t probe_now_us(void) { return pingy_now_us(); }
 
@@ -60,4 +37,8 @@ static inline int probe_errno_class(int err) { return pingy_errno_class(err); }
 
 static inline int probe_resolve(const char *host, char *out, int size) {
     return pingy_resolve(host, out, size);
+}
+
+static inline int probe_source_address(int v6, char *out, int size) {
+    return pingy_source_address(v6, out, size);
 }

@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The only permission this app needs: we open unprivileged ICMP sockets
-         from our own UID. -->
+    <!-- Unprivileged ICMP sockets, opened from the UID of the app. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells the app when the device moves to another network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
+        android:name="com.yuroyami.pingy.PingyApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

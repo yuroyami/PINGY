@@ -8,9 +8,6 @@ import co.touchlab.kermit.Logger
 
 private const val TAG = "Pingy"
 
-/** Informational log: expected events (startup, connectivity state, etc). */
-fun loggy(s: Any?) = Logger.i(tag = TAG) { s.toString() }
-
 /** Warning: something unexpected but recoverable (packet loss, transient socket errors). */
 fun loggyw(s: Any?) = Logger.w(tag = TAG) { s.toString() }
 

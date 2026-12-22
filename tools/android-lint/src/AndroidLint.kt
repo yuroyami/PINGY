@@ -136,7 +136,10 @@ private fun settingsText(moduleDir: File): String {
     val templates =
         Regex("""(?m)^\s*-\s*(\S+\.module-template\.yaml)\s*$""")
             .findAll(module)
-            .map { File(moduleDir, it.groupValues[1]).readText() }
+            .map { it.groupValues[1] }
+            // A path that starts with // counts from the project root.
+            .map { if (it.startsWith("//")) File(moduleDir.parentFile, it.drop(2)) else File(moduleDir, it) }
+            .map { it.readText() }
     return (sequenceOf(module) + templates).joinToString("\n")
 }
 

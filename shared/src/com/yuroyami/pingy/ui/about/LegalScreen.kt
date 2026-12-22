@@ -26,10 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.Screen
-import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import com.yuroyami.pingy.ui.theme.PingyTheme
 import kiteconfig.generated.KiteBuildConfig
 
@@ -38,16 +36,9 @@ private const val REPO = "https://github.com/yuroyami/PINGY"
 /** Where the staged legal documents live inside the app's own resources. */
 private const val LEGAL = "files/legal"
 
-/**
- * Legal and privacy.
- *
- * Reachable from About in two taps. The app ships under the AGPL and its store
- * listing has to point somewhere for privacy; neither had any route inside the
- * app before, which is both a licence obligation and a store requirement.
- */
+/** The privacy policy, the licences and the source code. The texts come with the app, so they need no network. */
 @Composable
-fun LegalScreenUI() {
-    val viewmodel = LocalViewmodel.current
+internal fun LegalScreen(onOpen: (Screen.Document) -> Unit, onBack: () -> Unit) {
     val s = strings
     val uriHandler = LocalUriHandler.current
     val colors = PingyTheme.colors
@@ -62,11 +53,7 @@ fun LegalScreenUI() {
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
         IconButton(
-            onClick = {
-                if (viewmodel.backstack.size > 1) {
-                    viewmodel.backstack.removeAt(viewmodel.backstack.lastIndex)
-                }
-            },
+            onClick = onBack,
             modifier = Modifier.padding(bottom = 4.dp),
         ) {
             Icon(
@@ -83,16 +70,14 @@ fun LegalScreenUI() {
             modifier = Modifier.padding(bottom = 18.dp),
         )
 
-        // Read out of the app itself, so these work on a captive portal or with
-        // no connection at all, and show the text that shipped with this build.
         LegalRow(s.privacyPolicy) {
-            viewmodel.backstack.add(Screen.Document("$LEGAL/PRIVACY_POLICY.md", s.privacyPolicy))
+            onOpen(Screen.Document("$LEGAL/PRIVACY_POLICY.md", s.privacyPolicy))
         }
         LegalRow(s.licenseAndNotices) {
-            viewmodel.backstack.add(Screen.Document("$LEGAL/LICENSE", s.licenseAndNotices))
+            onOpen(Screen.Document("$LEGAL/LICENSE", s.licenseAndNotices))
         }
         LegalRow(s.openSourceLicenses) {
-            viewmodel.backstack.add(Screen.Document("$LEGAL/THIRD_PARTY_NOTICES.md", s.openSourceLicenses))
+            onOpen(Screen.Document("$LEGAL/THIRD_PARTY_NOTICES.md", s.openSourceLicenses))
         }
         LegalRow(s.sourceCode, external = true) { uriHandler.openUri(REPO) }
 

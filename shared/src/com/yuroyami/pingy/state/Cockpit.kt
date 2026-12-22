@@ -9,6 +9,7 @@ import com.yuroyami.pingy.probe.ProbeRunner
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -28,18 +29,32 @@ sealed interface LoadState {
 
 enum class AddResult { Added, Duplicate, AtCapacity }
 
-/** The part of a panel that is not saved: its probe and the state of its deck. */
+/** What the deck below a graph shows. */
+enum class Deck { CLOSED, STATISTICS, SETTINGS, SAMPLES }
+
+/** The part of a panel that is not saved: its probe and what its deck shows. Use the deck on the main thread. */
 class PanelSession internal constructor(val probe: ProbeHandle) {
     val host: String get() = probe.host
 
-    /** The deck below the graph is open. */
-    val expanded = MutableStateFlow(true)
+    val deck: StateFlow<Deck>
+        field = MutableStateFlow(Deck.STATISTICS)
 
-    /** The deck shows the settings instead of the statistics. */
-    val showSettings = MutableStateFlow(false)
+    private var reopensWith = Deck.STATISTICS
 
-    /** The deck shows the recent samples instead of the statistics. */
-    val showSamples = MutableStateFlow(false)
+    /** Closes the deck, or opens it again with what it showed before. */
+    fun toggleDeck() {
+        if (deck.value == Deck.CLOSED) {
+            deck.value = reopensWith
+        } else {
+            reopensWith = deck.value
+            deck.value = Deck.CLOSED
+        }
+    }
+
+    /** Shows [content]. When the deck shows that already, the statistics come back. */
+    fun switchDeck(content: Deck) {
+        deck.value = if (deck.value == content) Deck.STATISTICS else content
+    }
 }
 
 /** One panel on screen. */
@@ -51,12 +66,14 @@ data class Panel(val settings: PanelSettings, val session: PanelSession)
  * The process has one, and it outlives every window and activity. Call it on the main thread,
  * except [flush].
  *
+ * @param networkChanges emits when the device moved to another network. It is collected only in the foreground.
  * @param main runs on the main thread.
  * @param background must not need the main thread. Both scopes live as long as the process.
  */
 class Cockpit(
     private val store: SettingsStore,
     private val runner: ProbeRunner,
+    private val networkChanges: Flow<Unit>,
     private val main: CoroutineScope,
     private val background: CoroutineScope,
 ) {
@@ -80,6 +97,12 @@ class Cockpit(
 
     /** The read or the fresh start that runs now. */
     private var storeWork: Job? = null
+
+    /** Runs in the foreground only. */
+    private var networkWatch: Job? = null
+
+    /** The notice about a failed save, as long as it is true. */
+    private var saveFailedNotice: Long? = null
 
     init {
         // The shell reports the foreground. A start in the background sends nothing.
@@ -138,12 +161,18 @@ class Cockpit(
         startEmpty()
     }
 
+    /** Every probe starts afresh on the network of this moment, so a move in the background needs no report. */
     fun enterForeground() {
+        if (networkWatch == null) {
+            networkWatch = background.launch { networkChanges.collect { runner.networkChanged() } }
+        }
         runner.setForeground(true)
     }
 
     /** Stops every probe and saves. [onReleased] runs when the sockets are closed and the save has ended. */
     fun leaveForeground(onReleased: () -> Unit = {}) {
+        networkWatch?.cancel()
+        networkWatch = null
         val released = runner.setForeground(false)
         main.launch {
             flush()
@@ -194,9 +223,15 @@ class Cockpit(
     }
 
     private fun startWriter(onDisk: CockpitSettings?, copyFirst: Boolean) {
-        writer = SettingsWriter(store, background, onDisk, copyFirst) {
-            main.launch { notices.postAction({ it.saveFailed }, { it.retry }) { writer?.retry() } }
+        writer = SettingsWriter(store, background, onDisk, copyFirst) { failing ->
+            main.launch { tellSaveFailed(failing) }
         }
+    }
+
+    private fun tellSaveFailed(failing: Boolean) {
+        saveFailedNotice?.let(notices::withdraw)
+        saveFailedNotice =
+            if (failing) notices.postAction({ it.saveFailed }, { it.retry }) { writer?.retry() } else null
     }
 
     private fun insert(panel: PanelSettings, index: Int): AddResult {

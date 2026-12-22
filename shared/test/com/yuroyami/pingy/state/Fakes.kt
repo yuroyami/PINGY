@@ -23,7 +23,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
@@ -80,7 +82,12 @@ internal class FakeRunner : ProbeRunner {
         return socketsClosed
     }
 
-    override fun networkChanged() = Unit
+    var networkChanges = 0
+        private set
+
+    override fun networkChanged() {
+        networkChanges++
+    }
 }
 
 /** A store in memory. A write is what the next [read] returns. */
@@ -164,9 +171,13 @@ internal class CockpitScope(val test: TestScope) {
     fun settle() = test.advanceUntilIdle()
 
     /** Starts the app and brings it to the foreground, as every shell does. */
-    fun launchApp(store: SettingsStore, main: CoroutineScope = process): Launch {
+    fun launchApp(
+        store: SettingsStore,
+        main: CoroutineScope = process,
+        networkChanges: Flow<Unit> = emptyFlow(),
+    ): Launch {
         val runner = FakeRunner()
-        val app = Launch(Cockpit(store, runner, main, background = process), runner)
+        val app = Launch(Cockpit(store, runner, networkChanges, main, background = process), runner)
         app.cockpit.enterForeground()
         return app
     }

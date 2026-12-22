@@ -24,7 +24,7 @@ private val RETRY_WAITS_MS = listOf(500L, 1_000L, 1_500L)
  *
  * @param onDisk what the file holds, or null when the next value has to be written in any case.
  * @param copyFirst keeps a copy of the file before the first write, because it holds more than the app could read.
- * @param onGaveUp runs in [scope] when the last retry failed.
+ * @param onFailing runs in [scope]: with true when the last retry failed, then with false once nothing is left to save.
  */
 @OptIn(FlowPreview::class)
 internal class SettingsWriter(
@@ -32,12 +32,13 @@ internal class SettingsWriter(
     private val scope: CoroutineScope,
     private var onDisk: CockpitSettings?,
     private var copyFirst: Boolean,
-    private val onGaveUp: () -> Unit,
+    private val onFailing: (Boolean) -> Unit,
 ) {
     private val newest = MutableStateFlow(onDisk)
 
-    /** Guards [onDisk] and [copyFirst], and keeps the writes in order. */
+    /** Guards [onDisk], [copyFirst] and [isFailing], and keeps the writes in order. */
     private val lock = Mutex()
+    private var isFailing = false
 
     init {
         scope.launch { newest.debounce(SAVE_DELAY_MS).collect { save() } }
@@ -48,7 +49,7 @@ internal class SettingsWriter(
         newest.value = settings.remembered()
     }
 
-    /** Tries again after [onGaveUp]. */
+    /** Tries again after the last retry failed. */
     fun retry() {
         scope.launch { save() }
     }
@@ -61,16 +62,25 @@ internal class SettingsWriter(
             if (writeNewest()) return
             delay(wait)
         }
-        if (!writeNewest()) onGaveUp()
+        writeNewest(isLastTry = true)
     }
 
-    private suspend fun writeNewest(): Boolean = lock.withLock {
+    private suspend fun writeNewest(isLastTry: Boolean = false): Boolean = lock.withLock {
+        val isSaved = bringToDisk()
+        if (isSaved && isFailing || !isSaved && isLastTry) {
+            isFailing = !isSaved
+            onFailing(isFailing)
+        }
+        isSaved
+    }
+
+    private suspend fun bringToDisk(): Boolean {
         val wanted = newest.value ?: return true
         if (wanted == onDisk) return true
         if (copyFirst && !store.keepCopy()) return false
         copyFirst = false
         if (!store.write(wanted)) return false
         onDisk = wanted
-        true
+        return true
     }
 }

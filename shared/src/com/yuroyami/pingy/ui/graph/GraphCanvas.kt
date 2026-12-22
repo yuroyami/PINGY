@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.theme.CockpitColors
@@ -48,13 +49,14 @@ internal fun GraphCanvas(
     // The painters keep their own layouts, so the measurer needs no cache.
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val textScale = canvasTextScale(LocalDensity.current.fontScale)
+    val direction = LocalLayoutDirection.current
 
     val renderer = remember(table, colors, rules) { GraphRenderer(table, colors, rules) }
     val hud = remember(measurer, family, colors, address, textScale) {
         HudPainter(measurer, family, colors, address, textScale)
     }
-    val scrub = remember(measurer, family, colors, table, words, textScale) {
-        ScrubPainter(measurer, family, colors, table, words, textScale)
+    val scrub = remember(measurer, family, colors, table, words, textScale, direction) {
+        ScrubPainter(measurer, family, colors, table, words, textScale, direction)
     }
 
     // Its own layer, so a frame does not draw the panel around it again.

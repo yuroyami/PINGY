@@ -22,8 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
@@ -35,29 +33,27 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yuroyami.pingy.ui.adam.LocalViewmodel
-import com.yuroyami.pingy.ui.main.NeonWordmark
+import com.yuroyami.pingy.ui.common.NeonWordmark
 import com.yuroyami.pingy.i18n.strings
-import com.yuroyami.pingy.ui.Screen
 import com.yuroyami.pingy.ui.theme.PingyTheme
 import kiteconfig.generated.KiteBuildConfig
 import org.jetbrains.compose.resources.painterResource
 import pingy.shared.generated.resources.Res
 import pingy.shared.generated.resources.pingy_vector
 
-/** A propos. The logo's icon and label sit side by side (the mark itself
- * stacks them vertically, so here the vector plays icon and the neon
- * wordmark plays label). */
+/** The logo, the version, the switch for reduced motion, and the way to the legal screen. */
 @Composable
-fun AboutScreenUI() {
+internal fun AboutScreen(
+    reduceMotion: Boolean,
+    onReduceMotion: (Boolean) -> Unit,
+    onOpenLegal: () -> Unit,
+    onBack: () -> Unit,
+) {
     val s = strings
-    val viewmodel = LocalViewmodel.current
     val colors = PingyTheme.colors
     val type = PingyTheme.type
-    val reduceMotionOn by viewmodel.reduceMotionOverride.collectAsState()
 
     Box(
         Modifier
@@ -79,11 +75,7 @@ fun AboutScreenUI() {
                 .align(Alignment.TopStart)
                 .systemBarsPadding()
                 .padding(4.dp),
-            onClick = {
-                if (viewmodel.backstack.size > 1) {
-                    viewmodel.backstack.removeAt(viewmodel.backstack.lastIndex)
-                }
-            },
+            onClick = onBack,
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -132,21 +124,17 @@ fun AboutScreenUI() {
             Spacer(Modifier.height(26.dp))
             // Desktop reports no platform reduce-motion signal, so without this
             // switch those users have no way to stop a canvas that never stops.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = s.reduceMotionSetting
-                },
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = s.reduceMotionSetting,
                     color = colors.text,
                     style = type.body,
                 )
                 Switch(
-                    modifier = Modifier.scale(0.7f),
-                    checked = reduceMotionOn,
-                    onCheckedChange = { viewmodel.reduceMotionOverride.value = it },
+                    // The switch carries the name, because a screen reader stops on it and not on the row.
+                    modifier = Modifier.scale(0.7f).semantics { contentDescription = s.reduceMotionSetting },
+                    checked = reduceMotion,
+                    onCheckedChange = onReduceMotion,
                     colors = SwitchDefaults.colors(checkedTrackColor = colors.switchTrack),
                 )
             }
@@ -159,7 +147,7 @@ fun AboutScreenUI() {
                 color = colors.brand,
                 style = type.row,
                 modifier = Modifier
-                    .clickable(role = Role.Button) { viewmodel.backstack.add(Screen.Legal) }
+                    .clickable(role = Role.Button, onClick = onOpenLegal)
                     .padding(vertical = 14.dp, horizontal = 24.dp),
             )
         }
