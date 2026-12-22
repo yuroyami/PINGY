@@ -254,12 +254,26 @@ static void test_addresses(void) {
           "a name is refused without asking DNS");
 }
 
-/* Waits on one socket until a reply with `token` arrives. Returns its arrival, or -1 after a silent second. */
+/*
+ * Like pingy_wait, but an empty wait does not end it. Traffic of other sockets wakes a wait without an
+ * event, so only the clock can tell that an answer is missing. Returns 0 after two silent seconds.
+ */
+static int wait_for_events(const int32_t *fds, const int64_t *nonces, int count, int wake_fd, int64_t *events, int max) {
+    const int64_t deadline = pingy_now_us() + 2000000;
+    for (;;) {
+        const int64_t left_us = deadline - pingy_now_us();
+        if (left_us <= 0) return 0;
+        const int n = pingy_wait(fds, nonces, count, wake_fd, (int)(left_us / 1000) + 1, events, max);
+        if (n != 0) return n;
+    }
+}
+
+/* Waits on one socket until a reply with `token` arrives. Returns its arrival, or -1 when it stays silent. */
 static int64_t await_token(int fd, int64_t nonce, int wake_fd, int64_t token) {
     int64_t events[64 * PINGY_EVENT_WORDS];
     const int32_t fds[1] = { fd };
     for (;;) {
-        const int n = pingy_wait(fds, &nonce, 1, wake_fd, 1000, events, 64);
+        const int n = wait_for_events(fds, &nonce, 1, wake_fd, events, 64);
         if (n <= 0) return -1;
         for (int i = 0; i < n; i++) {
             const int64_t *e = events + i * PINGY_EVENT_WORDS;
@@ -282,7 +296,7 @@ static void test_one_wait_for_many_sockets(int wake_fd) {
     }
     int replies = 0, right = 0;
     while (replies < COUNT) {
-        const int n = pingy_wait(fds, nonces, COUNT, wake_fd, 1000, events, COUNT);
+        const int n = wait_for_events(fds, nonces, COUNT, wake_fd, events, COUNT);
         if (n <= 0) break;
         for (int i = 0; i < n; i++) {
             const int64_t *e = events + i * PINGY_EVENT_WORDS;
