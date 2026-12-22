@@ -1,7 +1,6 @@
 package com.yuroyami.pingy.ui.main
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -92,7 +92,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -108,19 +107,20 @@ import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.logic.Constants
 import com.yuroyami.pingy.logic.TargetParse
 import com.yuroyami.pingy.logic.parseTarget
-import com.yuroyami.pingy.theme.Paletting
 import com.yuroyami.pingy.ui.Screen
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import com.yuroyami.pingy.ui.main.components.PingGraphView
+import com.yuroyami.pingy.ui.theme.Motion
+import com.yuroyami.pingy.ui.theme.PingyDimens
+import com.yuroyami.pingy.ui.theme.PingyTheme
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.Font
-import pingy.shared.generated.resources.Inter_Regular
-import pingy.shared.generated.resources.Res
 
 /** The neon PINGY wordmark: black outline pass under a gradient+glow pass.
  * Shared between the cockpit header and the about screen. */
 @Composable
-internal fun NeonWordmark(fontSize: TextUnit, fontFamily: FontFamily, modifier: Modifier = Modifier) {
+internal fun NeonWordmark(fontSize: TextUnit, modifier: Modifier = Modifier) {
+    val colors = PingyTheme.colors
+    val fontFamily = PingyTheme.type.family
     Box(modifier) {
         Text(
             text = "PINGY",
@@ -137,9 +137,9 @@ internal fun NeonWordmark(fontSize: TextUnit, fontFamily: FontFamily, modifier: 
             letterSpacing = 1.sp,
             style = TextStyle(
                 brush = Brush.linearGradient(
-                    colors = listOf(Paletting.A_LIGHT_COLOR, Paletting.SGN, Paletting.A_LIGHT_COLOR)
+                    colors = listOf(colors.brandGlint, colors.brand, colors.brandGlint)
                 ),
-                shadow = Shadow(color = Paletting.SGN, offset = Offset(1f, 1f), blurRadius = 12f),
+                shadow = Shadow(color = colors.brand, offset = Offset(1f, 1f), blurRadius = 12f),
                 fontFamily = fontFamily,
                 fontSize = fontSize,
             )
@@ -159,17 +159,19 @@ internal fun NeonWordmark(fontSize: TextUnit, fontFamily: FontFamily, modifier: 
 fun MainScreenUI() {
     val viewmodel = LocalViewmodel.current
     val s = strings
+    val colors = PingyTheme.colors
+    val motion = PingyTheme.motion
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Paletting.COCKPIT_BG)
+            .background(colors.cockpit)
             .drawBehind {
                 // One whisper of brand green behind the header and a soft
                 // vignette; the chrome stays neutral so data owns the color.
                 drawRect(
                     brush = Brush.radialGradient(
-                        0f to Paletting.SGN.copy(alpha = 0.04f),
+                        0f to colors.brand.copy(alpha = 0.04f),
                         1f to Color.Transparent,
                         center = Offset(size.width * 0.16f, size.height * 0.10f),
                         radius = size.width * 0.55f,
@@ -178,7 +180,7 @@ fun MainScreenUI() {
                 drawRect(
                     brush = Brush.radialGradient(
                         0f to Color.Transparent,
-                        1f to Color(0x66000000),
+                        1f to colors.shade,
                         center = Offset(size.width / 2f, size.height / 2f),
                         radius = size.height * 0.75f,
                     )
@@ -196,9 +198,6 @@ fun MainScreenUI() {
             val layout by viewmodel.panelLayout.collectAsState()
             val cockpit by viewmodel.cockpitState.collectAsState()
 
-            val inter = Font(Res.font.Inter_Regular)
-            val stateFont = remember(inter) { FontFamily(inter) }
-
             // Consume the whole PaddingValues. Only the top was applied before,
             // so the last panel sat under the home indicator.
             Column(
@@ -209,17 +208,17 @@ fun MainScreenUI() {
             // A failed read used to be visible only on the empty screen, so
             // adding a panel hid it and every later save went nowhere in
             // silence. The bar stays until the store is readable again.
-            if (cockpit is CockpitState.LoadFailed) StoreRecoveryBar(stateFont)
+            if (cockpit is CockpitState.LoadFailed) StoreRecoveryBar()
 
             val contentModifier = Modifier.fillMaxSize()
 
             if (viewmodel.panels.isEmpty()) {
                 Box(contentModifier) {
                     when (cockpit) {
-                        is CockpitState.Loading -> CockpitLoading(stateFont)
-                        is CockpitState.FirstRun -> CockpitFirstRun(stateFont)
-                        is CockpitState.LoadFailed -> CockpitLoadFailed(stateFont)
-                        is CockpitState.Ready -> CockpitEmpty(stateFont)
+                        is CockpitState.Loading -> CockpitLoading()
+                        is CockpitState.FirstRun -> CockpitFirstRun()
+                        is CockpitState.LoadFailed -> CockpitLoadFailed()
+                        is CockpitState.Ready -> CockpitEmpty()
                     }
                 }
                 return@Column
@@ -278,14 +277,14 @@ fun MainScreenUI() {
                             // competition and leave neither reliable.
                             IconButton(
                                 onClick = {
-                                    scope.launch { pagerState.animateScrollToPage((current - 1).coerceAtLeast(0)) }
+                                    scope.launch { pagerState.turnTo(current - 1, motion) }
                                 },
                                 enabled = current > 0,
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                     contentDescription = s.previousPanel,
-                                    tint = if (current > 0) Paletting.SGN else Paletting.STRIP_BORDER,
+                                    tint = if (current > 0) colors.brand else colors.stripBorder,
                                 )
                             }
                             // A dot per panel needed 24 by 14dp plus two 48dp
@@ -293,22 +292,21 @@ fun MainScreenUI() {
                             // the phones the app supports. A counter is bounded.
                             Text(
                                 text = s.pagePosition(current + 1, total),
-                                color = Paletting.SGN,
-                                fontSize = 13.sp,
-                                fontFamily = stateFont,
+                                color = colors.brand,
+                                style = PingyTheme.type.body,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
                             IconButton(
                                 onClick = {
-                                    scope.launch { pagerState.animateScrollToPage((current + 1).coerceAtMost(total - 1)) }
+                                    scope.launch { pagerState.turnTo(current + 1, motion) }
                                 },
                                 enabled = current < total - 1,
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = s.nextPanel,
-                                    tint = if (current < total - 1) Paletting.SGN else Paletting.STRIP_BORDER,
+                                    tint = if (current < total - 1) colors.brand else colors.stripBorder,
                                 )
                             }
                         }
@@ -320,6 +318,12 @@ fun MainScreenUI() {
     }
 }
 
+/** Shows [page], or the nearest page there is. */
+private suspend fun PagerState.turnTo(page: Int, motion: Motion) {
+    val target = page.coerceIn(0, pageCount - 1)
+    if (motion.reduced) scrollToPage(target) else animateScrollToPage(target)
+}
+
 /**
  * Shown while the saved cockpit could not be read.
  *
@@ -328,38 +332,37 @@ fun MainScreenUI() {
  * cockpit that was silently never saved.
  */
 @Composable
-private fun StoreRecoveryBar(fontFamily: FontFamily) {
+private fun StoreRecoveryBar() {
     val viewmodel = LocalViewmodel.current
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     val s = strings
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0x33FF5252))
+            .background(colors.faultFill)
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = s.storeUnreadable,
-            color = Color(0xFFFF8A80),
-            fontSize = 11.sp,
-            fontFamily = fontFamily,
+            color = colors.faultText,
+            style = type.label,
             modifier = Modifier.weight(1f, fill = false),
         )
         Text(
             text = s.storeRetry,
-            color = Paletting.SGN,
-            fontSize = 12.sp,
-            fontFamily = fontFamily,
+            color = colors.brand,
+            style = type.small,
             modifier = Modifier
                 .clickable(role = Role.Button) { viewmodel.retryLoad() }
                 .padding(horizontal = 10.dp, vertical = 12.dp),
         )
         Text(
             text = s.storeStartFresh,
-            color = Paletting.SGN,
-            fontSize = 12.sp,
-            fontFamily = fontFamily,
+            color = colors.brand,
+            style = type.small,
             modifier = Modifier
                 .clickable(role = Role.Button) { viewmodel.resetStore() }
                 .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -382,8 +385,9 @@ private const val ACTIONABLE_NOTICE_MS = 15_000L
 private fun CockpitHeader() {
     val viewmodel = LocalViewmodel.current
     val s = strings
-    val inter = Font(Res.font.Inter_Regular)
-    val interFont = remember(inter) { FontFamily(inter) }
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
+    val motion = PingyTheme.motion
 
     // Edits made before the store has been read race the restore, which then
     // overwrites them or drops the entry as a duplicate without saying so.
@@ -396,13 +400,12 @@ private fun CockpitHeader() {
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
             )
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = PingyDimens.screenEdge)
     ) {
         // Wordmark row: neon PINGY (tap for about) left, layout + style right.
         Row(verticalAlignment = Alignment.CenterVertically) {
             NeonWordmark(
                 fontSize = 26.sp,
-                fontFamily = interFont,
                 // The wordmark is the only route to About and Legal. Unlabelled
                 // it announced as the brand text twice and read as decoration.
                 modifier = Modifier
@@ -433,7 +436,7 @@ private fun CockpitHeader() {
                         PanelLayout.PAGER -> Icons.Filled.ViewCarousel
                     },
                     contentDescription = s.cyclePanelLayout,
-                    tint = Color(0xFF8A95A3),
+                    tint = colors.label,
                 )
             }
 
@@ -465,7 +468,7 @@ private fun CockpitHeader() {
                     } else {
                         s.switchAllToRidge
                     },
-                    tint = Color(0xFF8A95A3),
+                    tint = colors.label,
                 )
             }
         }
@@ -500,8 +503,8 @@ private fun CockpitHeader() {
             // corners animate flat while open, morphing into the list card.
             var stripSize by remember { mutableStateOf(IntSize.Zero) }
             val bottomCorner by animateDpAsState(
-                targetValue = if (presetsOpen.value) 0.dp else 26.dp,
-                animationSpec = tween(200),
+                targetValue = if (presetsOpen.value) 0.dp else PingyDimens.stripCorner,
+                animationSpec = motion.tween(200),
             )
             Box(Modifier.weight(1f)) {
                 Surface(
@@ -509,11 +512,11 @@ private fun CockpitHeader() {
                         .fillMaxWidth()
                         .onSizeChanged { stripSize = it },
                     shape = RoundedCornerShape(
-                        topStart = 26.dp, topEnd = 26.dp,
+                        topStart = PingyDimens.stripCorner, topEnd = PingyDimens.stripCorner,
                         bottomStart = bottomCorner, bottomEnd = bottomCorner,
                     ),
-                    color = Paletting.STRIP_BG,
-                    border = BorderStroke(1.dp, Paletting.STRIP_BORDER),
+                    color = colors.strip,
+                    border = BorderStroke(PingyDimens.hairline, colors.stripBorder),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextField(
@@ -530,29 +533,25 @@ private fun CockpitHeader() {
                                 imeAction = ImeAction.Go,
                             ),
                             keyboardActions = KeyboardActions(onGo = { addTarget() }),
-                            textStyle = TextStyle(
-                                color = Paletting.SGN,
-                                fontSize = 19.sp,
-                                fontFamily = interFont,
-                            ),
+                            textStyle = type.field.copy(color = colors.brand),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 disabledContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                cursorColor = Paletting.SGN,
+                                cursorColor = colors.brand,
                             ),
                         )
                         val chevronAngle by animateFloatAsState(
                             targetValue = if (presetsOpen.value) 180f else 0f,
-                            animationSpec = tween(220),
+                            animationSpec = motion.tween(220),
                         )
                         IconButton(onClick = { presetsOpen.value = !presetsOpen.value }) {
                             Icon(
                                 imageVector = Icons.Filled.ExpandMore,
                                 contentDescription = s.presetTargets,
-                                tint = Color(0xFF7C8794),
+                                tint = colors.faint,
                                 modifier = Modifier.rotate(chevronAngle),
                             )
                         }
@@ -577,17 +576,17 @@ private fun CockpitHeader() {
                     ) {
                         androidx.compose.animation.AnimatedVisibility(
                             visibleState = listState,
-                            enter = expandVertically(animationSpec = tween(240)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(tween(120)),
+                            enter = motion.enter(expandVertically(animationSpec = tween(240)) + fadeIn(tween(180))),
+                            exit = motion.exit(shrinkVertically(animationSpec = tween(200)) + fadeOut(tween(120))),
                         ) {
                             Surface(
                                 modifier = Modifier.width(with(density) { stripSize.width.toDp() }),
                                 shape = RoundedCornerShape(
                                     topStart = 0.dp, topEnd = 0.dp,
-                                    bottomStart = 26.dp, bottomEnd = 26.dp,
+                                    bottomStart = PingyDimens.stripCorner, bottomEnd = PingyDimens.stripCorner,
                                 ),
-                                color = Paletting.STRIP_BG,
-                                border = BorderStroke(1.dp, Paletting.STRIP_BORDER),
+                                color = colors.strip,
+                                border = BorderStroke(PingyDimens.hairline, colors.stripBorder),
                             ) {
                                 Column(
                                     Modifier
@@ -604,13 +603,13 @@ private fun CockpitHeader() {
                                             .fillMaxWidth()
                                             .padding(horizontal = 18.dp)
                                             .height(1.dp)
-                                            .background(Paletting.STRIP_BORDER.copy(alpha = 0.6f))
+                                            .background(colors.stripBorder.copy(alpha = 0.6f))
                                     )
                                     Constants.iplist.forEachIndexed { index, ip ->
                                         // Small stagger so the list lands top-down.
                                         val rowAlpha by animateFloatAsState(
                                             targetValue = if (presetsOpen.value) 1f else 0f,
-                                            animationSpec = tween(160, delayMillis = 24 * index),
+                                            animationSpec = motion.tween(160, delayMs = 24 * index),
                                         )
                                         val isCurrent = txt.value.trim() == ip
                                         Row(
@@ -637,16 +636,15 @@ private fun CockpitHeader() {
                                                 Modifier
                                                     .size(6.dp)
                                                     .background(
-                                                        Paletting.SGN.copy(alpha = 0.8f * rowAlpha),
+                                                        colors.brand.copy(alpha = 0.8f * rowAlpha),
                                                         CircleShape
                                                     )
                                             )
                                             Text(
                                                 text = ip,
                                                 modifier = Modifier.padding(start = 12.dp),
-                                                color = Color(0xFFD8E2EC).copy(alpha = rowAlpha),
-                                                fontSize = 15.sp,
-                                                fontFamily = interFont,
+                                                color = colors.title.copy(alpha = rowAlpha),
+                                                style = type.row,
                                             )
                                         }
                                     }
@@ -661,14 +659,14 @@ private fun CockpitHeader() {
                 enabled = ready,
                 modifier = Modifier.padding(start = 10.dp).size(52.dp),
                 shape = CircleShape,
-                color = if (ready) Paletting.SGN else Paletting.STRIP_BORDER,
+                color = if (ready) colors.brand else colors.stripBorder,
                 shadowElevation = 10.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Filled.Add,
                         contentDescription = s.addTarget,
-                        tint = Color(0xFF07130B),
+                        tint = colors.onBrand,
                     )
                 }
             }
@@ -699,16 +697,15 @@ private fun CockpitHeader() {
         ) {
             AnimatedContent(
                 targetState = noticeVal,
-                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+                transitionSpec = { motion.swap(fadeIn(tween(160)) togetherWith fadeOut(tween(160))) },
             ) { n ->
                 if (n != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = n.text,
-                            color = Color(0xFF9FE0B8),
-                            fontSize = 12.sp,
+                            color = colors.notice,
                             letterSpacing = 0.3.sp,
-                            fontFamily = interFont,
+                            style = type.small,
                             maxLines = 2,
                             // Yields to the action beside it. A long hostname
                             // used to take the whole width and push Undo out.
@@ -719,9 +716,8 @@ private fun CockpitHeader() {
                         if (label != null && act != null) {
                             Text(
                                 text = label,
-                                color = Paletting.SGN,
-                                fontSize = 12.sp,
-                                fontFamily = interFont,
+                                color = colors.brand,
+                                style = type.small,
                                 modifier = Modifier
                                     .padding(start = 14.dp)
                                     .clickable(role = Role.Button) {

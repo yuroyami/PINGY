@@ -6,17 +6,16 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,10 +35,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +45,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,37 +74,28 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.GraphStyle
-import com.yuroyami.pingy.PanelLayout
-import com.yuroyami.pingy.i18n.Strings
-import com.yuroyami.pingy.ui.reduceMotion
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.logic.Ping
 import com.yuroyami.pingy.logic.LocalFault
 import com.yuroyami.pingy.logic.PingKind
 import com.yuroyami.pingy.logic.PingPanel
-import com.yuroyami.pingy.theme.Paletting
-import com.yuroyami.pingy.theme.pingColor
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
+import com.yuroyami.pingy.ui.theme.PingyDimens
+import com.yuroyami.pingy.ui.theme.PingyTheme
+import com.yuroyami.pingy.ui.theme.pingColor
+import com.yuroyami.pingy.ui.theme.readablePingColor
 import com.yuroyami.pingy.utils.PING_TIMEOUT_MS
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
-import org.jetbrains.compose.resources.Font
-import pingy.shared.generated.resources.Inter_Regular
-import pingy.shared.generated.resources.Res
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.log10
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.time.TimeSource
@@ -146,8 +133,18 @@ private const val MAX_CANVAS_FONT_SCALE = 1.35f
 /** Redraw cadence when the platform asks for reduced motion. */
 private const val REDUCED_MOTION_TICK_MS = 250L
 
+/** Pending bars are drawn softer than a settled measurement. */
+private const val PENDING_ALPHA = 0.75f
+
+/** How far a waiting bar is pulled off the latency scale toward the neutral. */
+private const val PENDING_DESATURATION = 0.45f
+
 /** Width of the floating control row: four 48dp touch targets. */
 private const val CONTROL_ROW_WIDTH_DP = 192
+
+/** The clock the graph and its samplers read. A test puts a fixed clock here. */
+internal val LocalGraphNow =
+    staticCompositionLocalOf<() -> TimeSource.Monotonic.ValueTimeMark> { TimeSource.Monotonic::markNow }
 
 /** What the deck below the graph is showing. */
 private enum class DeckMode { STATS, SAMPLES, SETTINGS }
@@ -186,8 +183,14 @@ private const val GESTURE_SCRUB = 3
  *   via the panel's StateFlows.
  */
 @Composable
-fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
+fun PingPanel.PingGraphView(
+    modifier: Modifier = Modifier,
+    now: () -> TimeSource.Monotonic.ValueTimeMark = LocalGraphNow.current,
+) {
     val s = strings
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
+    val motion = PingyTheme.motion
     val textMeasurer = rememberTextMeasurer()
 
     // Multiplier that holds in-canvas text at or below MAX_CANVAS_FONT_SCALE
@@ -227,7 +230,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
     // otherwise flash in at full width and feel jittery.
     val frameTick = remember { mutableLongStateOf(0L) }
     val isRunning by running.collectAsState()
-    val animateGraph = !reduceMotion()
+    val animateGraph = !motion.reduced
 
     // Three loops, keyed on whether the panel is probing and on the system's
     // reduce-motion setting. Running them for every composed panel regardless
@@ -306,7 +309,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
             windowStats = computeWindowStats(
                 pings,
                 effective,
-                scrub?.freezeMark ?: TimeSource.Monotonic.markNow(),
+                scrub?.freezeMark ?: now(),
             )
             delay(400)
         }
@@ -315,13 +318,13 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
     // The readout's hue glides between samples; the text itself stays discrete.
     val readoutColor by animateColorAsState(
         targetValue = when {
-            !isRunning -> StatsDimColor
+            !isRunning -> colors.label
             readoutKind == PingKind.REPLY ->
-                readoutRtt?.let { readablePingTextColor(it.roundToInt()) } ?: StatsDimColor
-            readoutKind == PingKind.TIMEOUT || readoutKind == PingKind.LOCAL_FAULT -> FizzleColor
-            else -> StatsDimColor
+                readoutRtt?.let { readablePingColor(it.roundToInt()) } ?: colors.label
+            readoutKind == PingKind.TIMEOUT || readoutKind == PingKind.LOCAL_FAULT -> colors.fault
+            else -> colors.label
         },
-        animationSpec = tween(durationMillis = 300),
+        animationSpec = motion.tween(300),
     )
 
     // What the plate says. A local fault gets its own mark: nothing was
@@ -339,19 +342,18 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
         }
     }
 
-    val inter = Font(Res.font.Inter_Regular)
-    val interFont = remember(inter) { FontFamily(inter) }
+    val interFont = type.family
     val chipStyle = remember(interFont, canvasSp) {
-        TextStyle(color = Color.White, fontSize = (12 * canvasSp).sp, fontFamily = interFont)
+        TextStyle(color = colors.chipText, fontSize = (12 * canvasSp).sp, fontFamily = interFont)
     }
     val peakDash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
     // Ambient clock for the procedural backdrop (time grid + sweep).
-    val panelEpoch = remember { TimeSource.Monotonic.markNow() }
+    val panelEpoch = remember { now() }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = PingyDimens.screenEdge, vertical = 8.dp)
             .wrapContentHeight()
     ) {
         // One chassis. The clip and border wrap the graph AND its deck below,
@@ -360,8 +362,8 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, color = Color.White, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(PingyDimens.chassisCorner))
+                .border(PingyDimens.hairline, colors.chassisBorder, RoundedCornerShape(PingyDimens.chassisCorner))
         ) {
         // Graph canvas + overlaid minimize toggle
         // The graph is a Canvas, so it exposes nothing to a screen reader on its
@@ -381,12 +383,11 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
         faultVal?.let { f ->
             Text(
                 text = if (faultCodeVal > 0) "${f.message(s)} (errno $faultCodeVal)" else f.message(s),
-                color = Color(0xFFFF8A80),
-                fontSize = 11.sp,
-                fontFamily = interFont,
+                color = colors.faultText,
+                style = type.label,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x33FF5252))
+                    .background(colors.faultFill)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -426,7 +427,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                                     if (travel.getDistance() > slop) {
                                         return@withTimeoutOrNull if (abs(travel.x) >= abs(travel.y)) {
                                             change.consume()
-                                            scrub = ScrubFreeze(TimeSource.Monotonic.markNow(), change.position.x)
+                                            scrub = ScrubFreeze(now(), change.position.x)
                                             GESTURE_SCRUB
                                         } else {
                                             GESTURE_SCROLL
@@ -464,8 +465,8 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                                     scrub?.let { frozen ->
                                         if (animateGraph) {
                                             glide.fromOffsetMs =
-                                                frozen.freezeMark.elapsedNow().inWholeMilliseconds
-                                            glide.startMark = TimeSource.Monotonic.markNow()
+                                                (now() - frozen.freezeMark).inWholeMilliseconds
+                                            glide.startMark = now()
                                         }
                                     }
                                     scrub = null
@@ -479,17 +480,17 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                 // a handful of cached-gradient rects. The vertical time grid
                 // scrolls with real seconds; neutral chrome so the data owns
                 // every drop of color on this screen.
-                val ambientMs = panelEpoch.elapsedNow().inWholeMilliseconds
+                val ambientMs = (now() - panelEpoch).inWholeMilliseconds
                 drawRect(
                     brush = Brush.verticalGradient(
-                        0f to Color(0xFF161C2A),
-                        1f to Color(0xFF0A0D13),
+                        0f to colors.graphTop,
+                        1f to colors.graphBottom,
                     )
                 )
                 drawRect(
                     brush = Brush.radialGradient(
                         0f to Color.Transparent,
-                        1f to Color(0x59000000),
+                        1f to colors.graphShade,
                         center = Offset(size.width / 2f, size.height / 2f),
                         radius = size.width * 0.72f,
                     )
@@ -532,7 +533,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                 // ticker state invalidates draw without recomposition. One
                 // clock read serves every age computed in this pass.
                 val nowFrameMs = frameTick.longValue
-                val frameNow = TimeSource.Monotonic.markNow()
+                val frameNow = now()
                 val dtSec = ((nowFrameMs - peakHold.lastFrameMs).coerceIn(0L, 100L)) / 1000f
                 peakHold.lastFrameMs = nowFrameMs
 
@@ -544,9 +545,9 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                 // forward.
                 val activeScrub = scrub
                 val freezeOffsetMs = when {
-                    activeScrub != null -> activeScrub.freezeMark.elapsedNow().inWholeMilliseconds
+                    activeScrub != null -> (frameNow - activeScrub.freezeMark).inWholeMilliseconds
                     else -> glide.startMark?.let { start ->
-                        val progress = start.elapsedNow().inWholeMilliseconds / SCRUB_GLIDE_MS
+                        val progress = (frameNow - start).inWholeMilliseconds / SCRUB_GLIDE_MS
                         if (progress >= 1f) {
                             glide.startMark = null
                             0L
@@ -693,7 +694,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                         val presence = presenceOf(ping, age) * if (isPending) PENDING_ALPHA else 1f
                         var y = calculatePingY(level, canvasH, roofVal.toFloat(), angleOfAttackVal)
                             .coerceAtLeast(minBarPx)
-                        var c = if (isPending) pendingColor(level) else calcPingColor(level)
+                        var c = if (isPending) lerp(pingColor(level), colors.pending, PENDING_DESATURATION) else pingColor(level)
                         if (animateGraph && ping.kind == PingKind.REPLY && activeScrub == null && age < BIRTH_MS) {
                             val life = age / BIRTH_MS
                             y = (y * (1f + BIRTH_OVERSHOOT * sin(PI * life).toFloat())).coerceAtMost(canvasH)
@@ -780,7 +781,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                         val widthPx = (rightEdgePx - leftEdgePx).coerceAtLeast(1f)
                         var y = calculatePingY(level, canvasH, roofVal.toFloat(), angleOfAttackVal)
                             .coerceAtLeast(minBarPx)
-                        var color = if (isPending) pendingColor(level) else calcPingColor(level)
+                        var color = if (isPending) lerp(pingColor(level), colors.pending, PENDING_DESATURATION) else pingColor(level)
 
                         // Birth ritual: for its first BIRTH_MS a fresh reply
                         // overshoots its true height and carries extra
@@ -869,7 +870,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     // Fades in over its first stretch of height instead of popping.
                     val presence = ((peakHold.fraction - 0.02f) / 0.05f).coerceIn(0f, 1f)
                     drawLine(
-                        color = PeakLineColor,
+                        color = colors.peakLine,
                         alpha = 0.75f * presence,
                         start = Offset(0f, peakY),
                         end = Offset(canvasW, peakY),
@@ -889,7 +890,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     // pixel, so they stack into an unreadable pile.
                     if (y > roofVal) continue
                     val h = calculatePingY(y.toInt(), canvasH, roofVal.toFloat(), angleOfAttackVal)
-                    val axisStyle = TextStyle(fontSize = (8 * canvasSp).sp, color = Color(200, 200, 220, 170))
+                    val axisStyle = TextStyle(fontSize = (8 * canvasSp).sp, color = colors.axisText)
                     val measured = textMeasurer.measure(AnnotatedString(y.toInt().toString()), axisStyle)
                     drawText(
                         textLayoutResult = measured,
@@ -928,7 +929,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                                 )
                             ) { append(neonText) }
                             withStyle(
-                                SpanStyle(color = StatsLabelColor, fontSize = (11 * canvasSp).sp)
+                                SpanStyle(color = colors.label, fontSize = (11 * canvasSp).sp)
                             ) { append("   $ip") }
                         },
                         style = TextStyle(fontFamily = interFont),
@@ -943,7 +944,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     val padX = 7.dp.toPx()
                     val padY = 3.dp.toPx()
                     drawRoundRect(
-                        color = Color(0xB3101010),
+                        color = colors.plate,
                         topLeft = Offset(plateX, plateY),
                         size = Size(neon.size.width + padX * 2, neon.size.height + padY * 2),
                         cornerRadius = CornerRadius(9.dp.toPx())
@@ -985,9 +986,9 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     val chipH = chip.size.height + padY * 2
                     val chipLeft = (cursorX - chipW / 2f).coerceIn(4f, (canvasW - chipW - 4f).coerceAtLeast(4f))
                     val chipTop = 44.dp.toPx().coerceAtMost(canvasH - chipH - 4f)
-                    val chipColor = if (pickLost) FizzleColor else readablePingTextColor(pickValue)
+                    val chipColor = if (pickLost) colors.fault else readablePingColor(pickValue)
                     drawRoundRect(
-                        color = Color(0xE6141414),
+                        color = colors.chip,
                         topLeft = Offset(chipLeft, chipTop),
                         size = Size(chipW, chipH),
                         cornerRadius = CornerRadius(8.dp.toPx())
@@ -1013,7 +1014,7 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                 IconButton(
                     // 48dp meets the Android and iOS minimum touch target; the icon
                     // inside stays 17dp so the visual density is unchanged.
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(PingyDimens.touchTarget),
                     onClick = {
                         val next = when (graphStyleVal) {
                             GraphStyle.PINGLETTES -> GraphStyle.MOUNTAIN_SLOPES
@@ -1030,14 +1031,14 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                         imageVector = if (graphStyleVal == GraphStyle.MOUNTAIN_SLOPES) Icons.Filled.BarChart
                                       else Icons.AutoMirrored.Filled.ShowChart,
                         contentDescription = s.switchPanelStyle,
-                        tint = Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(17.dp)
+                        tint = colors.graphControl,
+                        modifier = Modifier.size(PingyDimens.graphControlIcon)
                     )
                 }
                 IconButton(
                     // Reaches the history without a drag gesture, which is the
                     // only way a keyboard or screen reader can inspect a sample.
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(PingyDimens.touchTarget),
                     onClick = {
                         this@PingGraphView.expanded.value = true
                         this@PingGraphView.showSettings.value = false
@@ -1047,14 +1048,14 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.List,
                         contentDescription = s.inspectSamples,
-                        tint = if (showSamples && expanded) Paletting.SGN else Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(17.dp)
+                        tint = if (showSamples && expanded) colors.brand else colors.graphControl,
+                        modifier = Modifier.size(PingyDimens.graphControlIcon)
                     )
                 }
                 IconButton(
                     // 48dp meets the Android and iOS minimum touch target; the icon
                     // inside stays 17dp so the visual density is unchanged.
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(PingyDimens.touchTarget),
                     onClick = {
                         this@PingGraphView.expanded.value = true
                         this@PingGraphView.showSamples.value = false
@@ -1068,14 +1069,14 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Filled.Settings,
                         contentDescription = s.panelSettings,
-                        tint = if (showSettings && expanded) Paletting.SGN else Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(17.dp)
+                        tint = if (showSettings && expanded) colors.brand else colors.graphControl,
+                        modifier = Modifier.size(PingyDimens.graphControlIcon)
                     )
                 }
                 IconButton(
                     // 48dp meets the Android and iOS minimum touch target; the icon
                     // inside stays 17dp so the visual density is unchanged.
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(PingyDimens.touchTarget),
                     onClick = {
                         val removed = viewmodel.removePanel(this@PingGraphView)
                         viewmodel.notify(
@@ -1088,8 +1089,8 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = s.removeTarget(ip),
-                        tint = Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(17.dp)
+                        tint = colors.graphControl,
+                        modifier = Modifier.size(PingyDimens.graphControlIcon)
                     )
                 }
             }
@@ -1100,29 +1101,37 @@ fun PingPanel.PingGraphView(modifier: Modifier = Modifier) {
         // instruments and never the chassis.
         AnimatedVisibility(
             visible = expanded,
-            enter = slideInVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = motion.enter(slideInVertically() + fadeIn()),
+            exit = motion.exit(shrinkVertically() + fadeOut()),
         ) {
             val deckColor by animateColorAsState(
-                if (showSettings) SettingsSurfaceColor else StatsSurfaceColor
+                targetValue = if (showSettings) colors.settingsDeck else colors.statsDeck,
+                animationSpec = motion.settle(),
             )
             Column(Modifier.fillMaxWidth().background(deckColor)) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.20f))
+                        .height(PingyDimens.hairline)
+                        .background(colors.deckSeam)
                 )
                 val deckMode = when {
                     showSettings -> DeckMode.SETTINGS
                     showSamples -> DeckMode.SAMPLES
                     else -> DeckMode.STATS
                 }
-                AnimatedContent(targetState = deckMode) { mode ->
+                AnimatedContent(
+                    targetState = deckMode,
+                    transitionSpec = {
+                        val enter = fadeIn(tween(220, delayMillis = 90)) +
+                            scaleIn(tween(220, delayMillis = 90), initialScale = 0.92f)
+                        motion.swap(enter togetherWith fadeOut(tween(90)))
+                    },
+                ) { mode ->
                     when (mode) {
-                        DeckMode.SETTINGS -> SettingsSheet(fontFamily = interFont)
-                        DeckMode.SAMPLES -> RecentSamples(pings = pings, fontFamily = interFont)
-                        DeckMode.STATS -> StatsSheet(stats = windowStats, fontFamily = interFont)
+                        DeckMode.SETTINGS -> SettingsSheet()
+                        DeckMode.SAMPLES -> RecentSamples(pings = pings)
+                        DeckMode.STATS -> StatsSheet(stats = windowStats)
                     }
                 }
             }

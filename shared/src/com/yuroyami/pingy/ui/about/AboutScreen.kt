@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.scale
@@ -37,18 +36,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yuroyami.pingy.theme.Paletting
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
 import com.yuroyami.pingy.ui.main.NeonWordmark
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.Screen
+import com.yuroyami.pingy.ui.theme.PingyTheme
 import kiteconfig.generated.KiteBuildConfig
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
-import pingy.shared.generated.resources.Inter_Regular
 import pingy.shared.generated.resources.Res
 import pingy.shared.generated.resources.pingy_vector
 
@@ -59,18 +55,18 @@ import pingy.shared.generated.resources.pingy_vector
 fun AboutScreenUI() {
     val s = strings
     val viewmodel = LocalViewmodel.current
-    val inter = Font(Res.font.Inter_Regular)
-    val interFont = remember(inter) { FontFamily(inter) }
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     val reduceMotionOn by viewmodel.reduceMotionOverride.collectAsState()
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Paletting.COCKPIT_BG)
+            .background(colors.cockpit)
             .drawBehind {
                 drawRect(
                     brush = Brush.radialGradient(
-                        0f to Paletting.SGN.copy(alpha = 0.05f),
+                        0f to colors.brand.copy(alpha = 0.05f),
                         1f to Color.Transparent,
                         center = Offset(size.width * 0.5f, size.height * 0.32f),
                         radius = size.width * 0.8f,
@@ -92,7 +88,7 @@ fun AboutScreenUI() {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = s.back,
-                tint = Color(0xFF8A95A3),
+                tint = colors.label,
             )
         }
 
@@ -111,29 +107,26 @@ fun AboutScreenUI() {
                     modifier = Modifier.size(88.dp),
                 )
                 Spacer(Modifier.size(16.dp))
-                NeonWordmark(fontSize = 40.sp, fontFamily = interFont)
+                NeonWordmark(fontSize = 40.sp)
             }
 
             Spacer(Modifier.height(14.dp))
             Text(
                 text = "v${KiteBuildConfig.versionName}",
-                color = Color(0xFF8A95A3),
-                fontSize = 14.sp,
-                fontFamily = interFont,
+                color = colors.label,
+                style = type.medium,
             )
             Spacer(Modifier.height(26.dp))
             Text(
                 text = s.aboutTagline,
-                color = Color(0xFFC9D2DD),
-                fontSize = 14.sp,
-                fontFamily = interFont,
+                color = colors.text,
+                style = type.medium,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = s.aboutTech,
-                color = Color(0xFF8A95A3),
-                fontSize = 12.sp,
-                fontFamily = interFont,
+                color = colors.label,
+                style = type.small,
             )
 
             Spacer(Modifier.height(26.dp))
@@ -147,15 +140,14 @@ fun AboutScreenUI() {
             ) {
                 Text(
                     text = s.reduceMotionSetting,
-                    color = Color(0xFFC9D2DD),
-                    fontSize = 13.sp,
-                    fontFamily = interFont,
+                    color = colors.text,
+                    style = type.body,
                 )
                 Switch(
                     modifier = Modifier.scale(0.7f),
                     checked = reduceMotionOn,
                     onCheckedChange = { viewmodel.reduceMotionOverride.value = it },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Paletting.SGN2),
+                    colors = SwitchDefaults.colors(checkedTrackColor = colors.switchTrack),
                 )
             }
 
@@ -164,9 +156,8 @@ fun AboutScreenUI() {
             // binary has to carry its licence with it. Both live one tap away.
             Text(
                 text = s.legalTitle,
-                color = Paletting.SGN,
-                fontSize = 15.sp,
-                fontFamily = interFont,
+                color = colors.brand,
+                style = type.row,
                 modifier = Modifier
                     .clickable(role = Role.Button) { viewmodel.backstack.add(Screen.Legal) }
                     .padding(vertical = 14.dp, horizontal = 24.dp),

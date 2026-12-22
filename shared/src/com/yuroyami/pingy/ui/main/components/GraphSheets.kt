@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -46,8 +44,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.logic.PingPanel
-import com.yuroyami.pingy.theme.Paletting
 import com.yuroyami.pingy.ui.adam.LocalViewmodel
+import com.yuroyami.pingy.ui.theme.PingyDimens
+import com.yuroyami.pingy.ui.theme.PingyTheme
+import com.yuroyami.pingy.ui.theme.lossColor
+import com.yuroyami.pingy.ui.theme.readablePingColor
 import kotlin.math.roundToInt
 
 /**
@@ -65,14 +66,16 @@ import kotlin.math.roundToInt
  * the SAME slice of time the canvas shows.
  */
 @Composable
-internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
+internal fun StatsSheet(stats: WindowStats) {
     val s = strings
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     var helpOpen by remember { mutableStateOf(false) }
     val line = buildAnnotatedString {
         fun label(text: String) {
             withStyle(
                 SpanStyle(
-                    color = StatsLabelColor,
+                    color = colors.label,
                     fontSize = 0.72.em,
                     letterSpacing = 0.09.em,
                     fontWeight = FontWeight.Medium,
@@ -93,7 +96,7 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
         label(s.statAverage + " ")
         value(
             stats.avg?.let { "${formatRtt(it)}ms" } ?: "—",
-            stats.avg?.let { readablePingTextColor(it.roundToInt()) } ?: StatsDimColor,
+            stats.avg?.let { readablePingColor(it.roundToInt()) } ?: colors.label,
             stats.avg != null,
         )
         // Mean absolute successive difference between consecutive replies.
@@ -102,14 +105,14 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
         // after the statistics run, so sub-millisecond values survive instead
         // of flooring to zero.
         label("  " + s.statJitter + " ")
-        value(stats.jitter?.let { formatRtt(it) } ?: "—", SettingsTextColor, false)
+        value(stats.jitter?.let { formatRtt(it) } ?: "—", colors.text, false)
         label("  " + s.statLoss + " ")
         run {
             val lossPercent = if (stats.count > 0) stats.lost * 100f / stats.count else null
             // Loss only earns color once packets actually die.
             val color = when {
-                lossPercent == null -> StatsDimColor
-                lossPercent <= 0.001f -> SettingsTextColor
+                lossPercent == null -> colors.label
+                lossPercent <= 0.001f -> colors.text
                 else -> lossColor(lossPercent)
             }
             value(
@@ -125,8 +128,8 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
             value(
                 gone?.let { "${formatFloat1(it)}%" } ?: "—",
                 when {
-                    gone == null -> StatsDimColor
-                    gone <= 0.05f -> SettingsTextColor
+                    gone == null -> colors.label
+                    gone <= 0.05f -> colors.text
                     else -> lossColor(gone)
                 },
                 gone != null && gone > 0.05f,
@@ -139,7 +142,7 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
             if (stats.min != null && stats.max != null) {
                 "${formatRtt(stats.min)}–${formatRtt(stats.max)}ms"
             } else "—",
-            SettingsTextColor,
+            colors.text,
             false,
         )
     }
@@ -155,7 +158,7 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
             // setting: asking for bigger text produced smaller text.
             maxLines = 2,
             softWrap = true,
-            style = TextStyle(fontFamily = fontFamily, fontSize = 15.sp, color = SettingsTextColor),
+            style = type.statsStrip.copy(color = colors.text),
             autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 0.25.sp),
         )
     }
@@ -164,29 +167,27 @@ internal fun StatsSheet(stats: WindowStats, fontFamily: FontFamily) {
     // to guess what each one measures, so the explanation sits one tap away.
     Text(
         text = s.whatDoTheseMean,
-        color = StatsLabelColor,
-        fontSize = 11.sp,
-        fontFamily = fontFamily,
+        color = colors.label,
+        style = type.label,
         modifier = Modifier
             .clickable(role = Role.Button) { helpOpen = !helpOpen }
             .padding(vertical = 12.dp, horizontal = 4.dp),
     )
-    if (helpOpen) StatsHelp(fontFamily)
+    if (helpOpen) StatsHelp()
     }
 }
 
 /** Plain-language explanation of each figure in the strip. */
 @Composable
-private fun StatsHelp(fontFamily: FontFamily) {
+private fun StatsHelp() {
     val s = strings
     Column(Modifier.padding(bottom = 8.dp)) {
         listOf(s.helpAverage, s.helpJitter, s.helpLoss, s.helpGone, s.helpPending).forEach { line ->
             Text(
                 text = line,
-                color = SettingsTextColor,
-                fontSize = 11.sp,
+                color = PingyTheme.colors.text,
                 lineHeight = 15.sp,
-                fontFamily = fontFamily,
+                style = PingyTheme.type.label,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
         }
@@ -199,8 +200,10 @@ private fun StatsHelp(fontFamily: FontFamily) {
  * applies on-the-fly.
  */
 @Composable
-internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
+internal fun PingPanel.SettingsSheet() {
     val s = strings
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     val viewmodel = LocalViewmodel.current
     val packetSizeVal by packetSize.collectAsState()
     val intervalVal by interval.collectAsState()
@@ -225,18 +228,16 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
                 // Which address the measurements actually came from. A name can
                 // point somewhere new without anything else on screen changing.
                 text = resolvedVal?.takeIf { it != ip }?.let { "$ip ($it)" } ?: ip,
-                color = StatsSubColor,
-                fontSize = 10.sp,
-                fontFamily = fontFamily,
+                color = colors.label,
+                style = type.tiny,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = s.remember,
-                color = StatsLabelColor,
-                fontSize = 10.sp,
+                color = colors.label,
                 letterSpacing = 1.2.sp,
-                fontFamily = fontFamily,
+                style = type.tiny,
             )
             Switch(
                 modifier = Modifier
@@ -250,7 +251,7 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
                         else s.willNotReturnNextLaunch(ip)
                     )
                 },
-                colors = SwitchDefaults.colors(checkedTrackColor = Paletting.SGN2),
+                colors = SwitchDefaults.colors(checkedTrackColor = colors.switchTrack),
             )
         }
 
@@ -260,7 +261,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = intervalVal.toFloat(),
             range = 0f..2000f,
             steps = 39, // 50ms steps; 0 = fire-as-fast-as-replies-land
-            fontFamily = fontFamily,
         ) { interval.value = it.toLong() }
         CompactSlider(
             label = s.settingPacket,
@@ -268,7 +268,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = packetSizeVal.toFloat(),
             range = 16f..480f,
             steps = 28, // 16-byte steps
-            fontFamily = fontFamily,
         ) { packetSize.value = it.toInt() }
         CompactSlider(
             label = s.settingAttack,
@@ -276,7 +275,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = angleOfAttackVal,
             range = 0f..20f,
             steps = 40,
-            fontFamily = fontFamily,
         ) { angleOfAttack.value = it }
         CompactSlider(
             label = s.settingWindow,
@@ -284,7 +282,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = timeframeMsVal.toFloat(),
             range = 1_000f..30_000f,
             steps = 28, // 1s steps
-            fontFamily = fontFamily,
         ) { timeframeMs.value = it.toLong() }
         CompactSlider(
             label = s.settingRoof,
@@ -292,7 +289,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = roofVal.toFloat(),
             range = 100f..2000f,
             steps = 18, // 100ms steps
-            fontFamily = fontFamily,
         ) { roof.value = it.toInt() }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -303,9 +299,8 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             // nothing.
             Text(
                 text = s.resetPanelSettings,
-                color = Paletting.SGN,
-                fontSize = 12.sp,
-                fontFamily = fontFamily,
+                color = colors.brand,
+                style = type.small,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .clickable(role = Role.Button) {
@@ -324,9 +319,8 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             // very history someone pauses in order to read.
             Text(
                 text = if (runningVal) s.pauseTarget(ip) else s.resumeTarget(ip),
-                color = Paletting.SGN,
-                fontSize = 12.sp,
-                fontFamily = fontFamily,
+                color = colors.brand,
+                style = type.small,
                 textAlign = TextAlign.End,
                 modifier = Modifier
                     .clickable(role = Role.Button) {
@@ -342,7 +336,6 @@ internal fun PingPanel.SettingsSheet(fontFamily: FontFamily) {
             value = canvasHeightFractionVal,
             range = 0.10f..0.45f,
             steps = 34,
-            fontFamily = fontFamily,
         ) { canvasHeightFraction.value = it }
     }
 }
@@ -355,15 +348,16 @@ internal fun CompactSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
-    fontFamily: FontFamily,
     onValueChange: (Float) -> Unit,
 ) {
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     Row(
         modifier = Modifier
             .fillMaxWidth()
             // 36dp is fine visually but too short to hit reliably; the extra
             // height is padding, so the row still looks the same.
-            .heightIn(min = 48.dp)
+            .heightIn(min = PingyDimens.touchTarget)
             // Merging here named the row, not the slider. Jumping straight to
             // the control still found an unnamed slider reporting a raw float,
             // so the name and units live on the actionable node below instead.
@@ -374,9 +368,8 @@ internal fun CompactSlider(
         // setting overflowed a 58dp column and clipped mid-word.
         Text(
             text = label,
-            color = StatsLabelColor,
-            fontSize = 11.sp,
-            fontFamily = fontFamily,
+            color = colors.label,
+            style = type.label,
             maxLines = 2,
             modifier = Modifier.weight(0.3f),
         )
@@ -392,18 +385,17 @@ internal fun CompactSlider(
                     stateDescription = valueText
                 },
             colors = SliderDefaults.colors(
-                thumbColor = Paletting.A_MAIN_COLOR,
-                activeTrackColor = Paletting.A_MAIN_COLOR,
-                inactiveTrackColor = Paletting.A_MAIN_COLOR.copy(alpha = 0.25f),
+                thumbColor = colors.slider,
+                activeTrackColor = colors.slider,
+                inactiveTrackColor = colors.slider.copy(alpha = 0.25f),
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
         )
         Text(
             text = valueText,
-            color = SettingsTextColor,
-            fontSize = 11.sp,
-            fontFamily = fontFamily,
+            color = colors.text,
+            style = type.label,
             maxLines = 2,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(0.3f),

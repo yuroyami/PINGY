@@ -1,6 +1,5 @@
 package com.yuroyami.pingy.ui.adam
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -21,6 +20,8 @@ import com.yuroyami.pingy.i18n.LocalStrings
 import com.yuroyami.pingy.i18n.PingyLocales
 import com.yuroyami.pingy.i18n.RtlLanguageTags
 import com.yuroyami.pingy.ui.Screen
+import com.yuroyami.pingy.ui.reduceMotion
+import com.yuroyami.pingy.ui.theme.PingyTheme
 
 /** Provides access to the global [PingyViewmodel] instance shared across the app. */
 val LocalViewmodel = compositionLocalOf<PingyViewmodel> { error("No Viewmodel provided yet") }
@@ -53,7 +54,7 @@ fun AdamScreenUI() {
             LocalViewmodel provides vm,
             LocalLayoutDirection provides layoutDirection,
         ) {
-            MaterialTheme {
+            PingyTheme(reduceMotion = reduceMotion()) {
                 NavDisplay(
                     backStack = vm.backstack,
                     onBack = {

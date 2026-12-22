@@ -21,16 +21,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.i18n.Strings
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.logic.Ping
 import com.yuroyami.pingy.logic.PingKind
 import com.yuroyami.pingy.logic.RingBuffer
+import com.yuroyami.pingy.ui.theme.PingyTheme
+import com.yuroyami.pingy.ui.theme.readablePingColor
 import kotlinx.coroutines.delay
-import kotlin.time.TimeSource
 
 /** How many recent samples the list offers. Enough to cover a burst, bounded. */
 private const val RECENT_SAMPLE_COUNT = 20
@@ -47,8 +46,10 @@ private const val AGE_TICK_MS = 1_000L
  * is focusable and carries the whole sample in its description.
  */
 @Composable
-internal fun RecentSamples(pings: RingBuffer<Ping>, fontFamily: FontFamily) {
+internal fun RecentSamples(pings: RingBuffer<Ping>) {
     val s = strings
+    val colors = PingyTheme.colors
+    val type = PingyTheme.type
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -59,7 +60,7 @@ internal fun RecentSamples(pings: RingBuffer<Ping>, fontFamily: FontFamily) {
 
     // Read the tick so the ages below refresh with it.
     @Suppress("UNUSED_EXPRESSION") tick
-    val now = TimeSource.Monotonic.markNow()
+    val now = LocalGraphNow.current()
     val recent = pings.snapshot().takeLast(RECENT_SAMPLE_COUNT).asReversed()
 
     Column(
@@ -71,17 +72,15 @@ internal fun RecentSamples(pings: RingBuffer<Ping>, fontFamily: FontFamily) {
     ) {
         Text(
             text = s.inspectSamples,
-            color = StatsLabelColor,
-            fontSize = 11.sp,
-            fontFamily = fontFamily,
+            color = colors.label,
+            style = type.label,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         if (recent.isEmpty()) {
             Text(
                 text = s.a11yNoProbesSent,
-                color = StatsDimColor,
-                fontSize = 12.sp,
-                fontFamily = fontFamily,
+                color = colors.label,
+                style = type.small,
             )
             return@Column
         }
@@ -106,18 +105,16 @@ internal fun RecentSamples(pings: RingBuffer<Ping>, fontFamily: FontFamily) {
                 Text(
                     text = outcome,
                     color = when (sample.kind) {
-                        PingKind.REPLY -> readablePingTextColor(sample.value ?: 0)
-                        PingKind.TIMEOUT, PingKind.LOCAL_FAULT -> FizzleColor
-                        else -> StatsDimColor
+                        PingKind.REPLY -> readablePingColor(sample.value ?: 0)
+                        PingKind.TIMEOUT, PingKind.LOCAL_FAULT -> colors.fault
+                        else -> colors.label
                     },
-                    fontSize = 12.sp,
-                    fontFamily = fontFamily,
+                    style = type.small,
                 )
                 Text(
                     text = "$value  ·  $age",
-                    color = SettingsTextColor,
-                    fontSize = 12.sp,
-                    fontFamily = fontFamily,
+                    color = colors.text,
+                    style = type.small,
                 )
             }
         }

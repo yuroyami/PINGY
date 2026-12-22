@@ -10,17 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yuroyami.pingy.i18n.strings
-import com.yuroyami.pingy.theme.Paletting
+import com.yuroyami.pingy.ui.theme.PingyTheme
 
 /**
  * The states the cockpit can be in when it is not showing panels.
@@ -32,43 +29,42 @@ import com.yuroyami.pingy.theme.Paletting
  */
 
 @Composable
-internal fun CockpitLoading(fontFamily: FontFamily) {
+internal fun CockpitLoading() {
     CenteredState(
         title = strings.loading,
         body = null,
-        fontFamily = fontFamily,
-        leading = { CircularProgressIndicator(color = Paletting.SGN, strokeWidth = 2.dp, modifier = Modifier.size(22.dp)) },
+        leading = { CircularProgressIndicator(color = PingyTheme.colors.brand, strokeWidth = 2.dp, modifier = Modifier.size(22.dp)) },
     )
 }
 
 @Composable
-internal fun CockpitFirstRun(fontFamily: FontFamily) {
+internal fun CockpitFirstRun() {
     val s = strings
-    CenteredState(title = s.firstRunTitle, body = s.firstRunBody, fontFamily = fontFamily)
+    CenteredState(title = s.firstRunTitle, body = s.firstRunBody)
 }
 
 @Composable
-internal fun CockpitEmpty(fontFamily: FontFamily) {
+internal fun CockpitEmpty() {
     val s = strings
-    CenteredState(title = s.emptyTitle, body = s.emptyBody, fontFamily = fontFamily)
+    CenteredState(title = s.emptyTitle, body = s.emptyBody)
 }
 
 @Composable
-internal fun CockpitLoadFailed(fontFamily: FontFamily) {
+internal fun CockpitLoadFailed() {
     val s = strings
     // Deliberately says nothing was changed: the store is left untouched on a
     // failed read, and a person needs to know their data is still there.
-    CenteredState(title = s.storeUnreadable, body = null, fontFamily = fontFamily, danger = true)
+    CenteredState(title = s.storeUnreadable, body = null, danger = true)
 }
 
 @Composable
 private fun CenteredState(
     title: String,
     body: String?,
-    fontFamily: FontFamily,
     danger: Boolean = false,
     leading: @Composable (() -> Unit)? = null,
 ) {
+    val colors = PingyTheme.colors
     val spoken = if (body != null) "$title. $body" else title
     Column(
         modifier = Modifier
@@ -87,17 +83,15 @@ private fun CenteredState(
         }
         Text(
             text = title,
-            color = if (danger) Color(0xFFFF8A80) else Color(0xFFC9D2DD),
-            fontSize = 16.sp,
-            fontFamily = fontFamily,
+            color = if (danger) colors.faultText else colors.text,
+            style = PingyTheme.type.heading,
             textAlign = TextAlign.Center,
         )
         if (body != null) {
             Text(
                 text = body,
-                color = Color(0xFF8A95A3),
-                fontSize = 13.sp,
-                fontFamily = fontFamily,
+                color = colors.label,
+                style = PingyTheme.type.body,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 10.dp),
             )

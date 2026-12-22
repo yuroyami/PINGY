@@ -1,0 +1,176 @@
+package com.yuroyami.pingy.ui.graph
+
+import com.yuroyami.pingy.GraphStyle
+import com.yuroyami.pingy.logic.PingKind
+import com.yuroyami.pingy.oldgraph.OldPing
+import com.yuroyami.pingy.oldgraph.oldFoldColumns
+import com.yuroyami.pingy.oldgraph.oldGatherVisible
+import com.yuroyami.pingy.oldgraph.oldPingY
+import com.yuroyami.pingy.ui.theme.CockpitColors
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+
+class GraphProjectorTest {
+
+    private val table = PingColorTable(CockpitColors)
+    private val bars = GraphConfig(GraphStyle.PINGLETTES, roofMs = 1_000, curve = 15f, timeframeMs = 5_000)
+
+    private fun project(
+        history: TestHistory,
+        config: GraphConfig = bars,
+        rules: GraphRules = GraphRules(),
+        widthPx: Float = 500f,
+        viewUs: Long = history.endUs,
+        out: GraphFrame = GraphFrame(),
+    ): GraphFrame {
+        val scale = GraphScale(config, widthPx, 200f)
+        GraphProjector(table, rules).project(history.window(), viewUs, scale, minHeightPx = 5f, births = false, out)
+        return out
+    }
+
+    @Test
+    fun slots_match_the_reference_on_random_histories() {
+        for (seed in 1..60) {
+            val random = Random(seed)
+            val history = TestHistory.mixed(seed, everyMs = 1 + random.nextInt(300))
+            val width = 100f + random.nextInt(1_500)
+            val viewMs = random.nextInt(1_000)
+
+            val expected = ArrayList<OldPing>()
+            val now = history.endMark + viewMs.milliseconds
+            oldGatherVisible(history.old, now, 0, 5_000, expected)
+            val pxPerMs = width / 5_000f
+            fun age(ping: OldPing) = (now - ping.timestamp).inWholeMilliseconds
+            oldFoldColumns(expected) { (width - age(it) * pxPerMs).toInt() }
+
+            val frame = project(history, widthPx = width, viewUs = history.endUs + viewMs * 1_000L)
+            assertEquals(expected.size, frame.count, "slots with seed $seed")
+            for (slot in 0 until frame.count) {
+                val ping = expected[slot]
+                assertEquals(age(ping).toFloat(), frame.ageMs[slot], "age of slot $slot with seed $seed")
+                assertEquals(width - age(ping) * pxPerMs, frame.startX[slot], "start of slot $slot with seed $seed")
+                val value = ping.value ?: continue
+                assertEquals(value, frame.levelMs[slot])
+                assertEquals(oldPingY(value, 200f, 1_000f, 15f).coerceAtLeast(5f), frame.height[slot])
+            }
+        }
+    }
+
+    @Test
+    fun a_slot_ends_where_the_next_one_starts() {
+        val frame = project(TestHistory.mixed(seed = 3, everyMs = 40))
+        for (slot in 0 until frame.count - 1) assertEquals(frame.startX[slot + 1], frame.endX[slot])
+        assertEquals(500f, frame.endX[frame.count - 1])
+    }
+
+    @Test
+    fun a_loss_wins_the_slot_and_then_the_slowest_reply() {
+        fun kept(vararg samples: TestSample) = project(TestHistory(samples.toList())).let {
+            assertEquals(1, it.count)
+            it.sample[0]
+        }
+        val fast = TestSample(1_000_400, PingKind.REPLY, 5_000)
+        val slow = TestSample(1_000_300, PingKind.REPLY, 9_000)
+        val waiting = TestSample(1_000_200, PingKind.PENDING)
+        val lost = TestSample(1_000_100, PingKind.TIMEOUT)
+        assertEquals(1, kept(fast, slow))
+        assertEquals(2, kept(fast, slow, waiting))
+        assertEquals(3, kept(fast, slow, waiting, lost))
+    }
+
+    /** With pixel columns a group changes as it scrolls, so a spike can come and go. */
+    @Test
+    fun time_buckets_keep_their_groups_while_the_graph_scrolls() {
+        val history = TestHistory.mixed(seed = 11, everyMs = 4)
+        fun kept(rules: GraphRules, viewUs: Long): Set<Int> {
+            val frame = project(history, rules = rules, viewUs = viewUs)
+            // The slots at both edges can hold a part of their group.
+            return (2 until frame.count - 2).map { frame.sample[it] }.toSet()
+        }
+        fun changes(rules: GraphRules): Int {
+            val before = kept(rules, history.endUs)
+            val after = kept(rules, history.endUs + 7_000)
+            val shared = maxOf(before.min(), after.min())..minOf(before.max(), after.max())
+            return before.count { it in shared && it !in after } + after.count { it in shared && it !in before }
+        }
+        assertEquals(0, changes(GraphRules(timeBuckets = true)))
+        assertTrue(changes(GraphRules()) > 0, "the test does not show the problem that buckets solve")
+    }
+
+    @Test
+    fun the_newest_sample_always_gets_a_slot() {
+        val history = TestHistory.mixed(seed = 12, everyMs = 1)
+        for (buckets in listOf(false, true)) for (width in 50..2_000 step 53) {
+            val frame = project(history, rules = GraphRules(timeBuckets = buckets), widthPx = width.toFloat())
+            val slotMs = 5_000f / width
+            assertTrue(frame.ageMs[frame.count - 1] <= slotMs + 3f, "width $width, buckets $buckets")
+        }
+    }
+
+    @Test
+    fun float_level_tells_two_fast_replies_apart() {
+        val history = TestHistory(listOf(TestSample(900_000, PingKind.REPLY, 6_600), TestSample(500_000, PingKind.REPLY, 7_400)))
+        val whole = project(history)
+        assertEquals(whole.height[0], whole.height[1])
+        val exact = project(history, rules = GraphRules(floatLevel = true))
+        assertTrue(exact.height[0] < exact.height[1])
+        assertEquals(whole.argb[0], exact.argb[0], "the colour keeps whole milliseconds")
+    }
+
+    @Test
+    fun exact_ages_move_a_slot_by_less_than_a_millisecond() {
+        val history = TestHistory(listOf(TestSample(1_000_999, PingKind.REPLY, 20_000)))
+        assertEquals(400f, project(history).startX[0])
+        assertEquals(399.9001f, project(history, rules = GraphRules(exactAges = true)).startX[0], 0.0001f)
+    }
+
+    @Test
+    fun a_waiting_probe_fades_before_its_deadline() {
+        fun presence(ageMs: Long) =
+            project(TestHistory(listOf(TestSample(ageMs * 1_000, PingKind.PENDING)))).presence[0]
+        assertEquals(0.75f, presence(0))
+        assertEquals(0.75f, presence(2_000))
+        assertEquals(0.375f, presence(2_500), 0.001f)
+        assertEquals(0f, presence(3_000))
+    }
+
+    @Test
+    fun a_window_shorter_than_the_deadline_is_widened() {
+        assertEquals(3_000L, bars.copy(timeframeMs = 1_000).windowMs)
+        assertEquals(5_000L, bars.windowMs)
+    }
+
+    // ---- pick
+
+    private val threeBars = TestHistory(
+        listOf(
+            TestSample(4_000_000, PingKind.REPLY, 20_000),
+            TestSample(2_000_000, PingKind.REPLY, 40_000),
+            TestSample(1_000_000, PingKind.TIMEOUT),
+        ),
+    )
+
+    /** Slots start at 100, 300 and 400 px. */
+    @Test
+    fun the_finger_picks_the_bar_under_it() {
+        val frame = project(threeBars)
+        assertEquals(-1, frame.pick(50f), "left of the first sample")
+        assertEquals(0, frame.pick(100f))
+        assertEquals(0, frame.pick(299f), "still inside the first bar")
+        assertEquals(1, frame.pick(300f))
+        assertEquals(2, frame.pick(500f))
+        assertEquals(1, frame.pickNearest(((500f - 299f) / 0.1f).toLong()), "the nearest start is the wrong bar")
+        assertEquals(-1, project(TestHistory.empty()).pick(10f))
+    }
+
+    @Test
+    fun on_a_slope_the_nearer_reply_is_picked() {
+        val frame = project(threeBars, bars.copy(style = GraphStyle.MOUNTAIN_SLOPES))
+        assertEquals(0, frame.pick(199f))
+        assertEquals(1, frame.pick(201f))
+        assertEquals(1, frame.pick(399f), "a level line belongs to the reply before it")
+    }
+}
