@@ -32,3 +32,32 @@ static inline int64_t icmp_await_reply(int fd, int64_t session, int budget_ms) {
 static inline int resolve_host(const char *hostname, char *ip_buf, int ip_buf_size) {
     return pingy_resolve_host(hostname, ip_buf, ip_buf_size);
 }
+
+/* The batch contract, for ProbeNet.ios.kt. */
+
+static inline int64_t probe_now_us(void) { return pingy_now_us(); }
+
+static inline int probe_open(const char *address) { return pingy_open(address); }
+
+static inline int64_t probe_send(int fd, int v6, int64_t nonce, uint32_t token, int payload) {
+    return pingy_send(fd, v6, nonce, token, payload);
+}
+
+static inline int probe_wait(
+    const int32_t *fds, const int64_t *nonces, int count, int wake_fd,
+    int budget_ms, int64_t *events, int max_events
+) {
+    return pingy_wait(fds, nonces, count, wake_fd, budget_ms, events, max_events);
+}
+
+static inline int probe_wake_open(int32_t *ends) { return pingy_wake_open(ends); }
+
+static inline void probe_wake(int fd) { pingy_wake(fd); }
+
+static inline void probe_close(int fd) { pingy_close(fd); }
+
+static inline int probe_errno_class(int err) { return pingy_errno_class(err); }
+
+static inline int probe_resolve(const char *host, char *out, int size) {
+    return pingy_resolve(host, out, size);
+}

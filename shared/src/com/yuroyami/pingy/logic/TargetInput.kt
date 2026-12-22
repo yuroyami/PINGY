@@ -46,12 +46,18 @@ sealed interface TargetParse {
 
 private const val MAX_HOST_LEN = 253
 
+/** The full stops of Chinese and Japanese keyboards. DNS treats each of them as a dot. */
+private const val OTHER_DOTS = "\u3002\uFF0E\uFF61"
+
 /**
  * Parse and canonicalize user input into a bare host.
  *
  * Accepts `example.com`, `https://example.com/path?q=1`, `1.1.1.1`, and
  * surrounding whitespace. Rejects credentials, ports, IPv6 literals, control
  * characters and anything that is not a plausible host.
+ *
+ * An IPv4 address comes back in its plain form, so `010.0.0.1` and an address
+ * typed with Arabic digits give the same host as `10.0.0.1`.
  */
 fun parseTarget(raw: String): TargetParse {
     val trimmed = raw.trim()
@@ -78,11 +84,18 @@ fun parseTarget(raw: String): TargetParse {
     }
     if (rest.contains(':')) return TargetParse.Invalid(TargetRejection.HAS_PORT)
 
-    val host = rest.removeSuffix(".")   // "example.com." is the same host
+    // "example.com." is the same host
+    val host = rest.map { if (it in OTHER_DOTS) '.' else it }.joinToString("").removeSuffix(".")
     if (host.isEmpty()) return TargetParse.Invalid(TargetRejection.NOT_A_HOST)
     if (host.length > MAX_HOST_LEN) return TargetParse.Invalid(TargetRejection.TOO_LONG)
 
-    if (!isPlausibleHost(host)) return TargetParse.Invalid(TargetRejection.NOT_A_HOST)
+    // An all-numeric dotted form is only ever an IPv4 attempt, so `999.1.1.1` and `1.1.1` are refused
+    // here. DNS would take them as names, and the panel could only ever fail.
+    val labels = host.split('.')
+    if (labels.all { it.isNotEmpty() && it.all(Char::isDigit) }) {
+        return plainIpv4(labels)?.let(TargetParse::Valid) ?: TargetParse.Invalid(TargetRejection.NOT_A_HOST)
+    }
+    if (!isDnsName(labels)) return TargetParse.Invalid(TargetRejection.NOT_A_HOST)
     return TargetParse.Valid(host)
 }
 
@@ -99,32 +112,26 @@ fun canonicalTargetKey(raw: String): String =
         ?: raw.trim().lowercase()
 
 /**
- * A dotted IPv4 literal, or a syntactically valid DNS name.
+ * The plain form of an IPv4 address, or null.
  *
- * An all-numeric dotted form is only ever an IPv4 attempt, so `999.1.1.1` and
- * `1.1.1` are refused rather than passed to DNS as unusual host names. Without
- * this they parse as valid labels, become a panel, and fail resolution forever.
+ * [Char.isDigit] is true for the digits of every script, and system resolvers only know the ASCII ones.
+ * Some of them also read a leading zero as octal, so `010.0.0.1` would probe 8.0.0.1.
  */
-private fun isPlausibleHost(host: String): Boolean {
-    val labels = host.split('.')
-    val allNumeric = labels.isNotEmpty() && labels.all { it.isNotEmpty() && it.all(Char::isDigit) }
-    if (allNumeric) return isIpv4Literal(host)
-    return isDnsName(host)
+private fun plainIpv4(parts: List<String>): String? {
+    if (parts.size != 4 || parts.any { it.length > 3 }) return null
+    val octets = parts.map { part -> part.fold(0) { value, digit -> value * 10 + digit.digitToInt() } }
+    return if (octets.all { it <= 255 }) octets.joinToString(".") else null
 }
 
-private fun isIpv4Literal(host: String): Boolean {
+/** True for an IPv4 address in its plain form. */
+internal fun isIpv4Literal(host: String): Boolean {
     val parts = host.split('.')
-    if (parts.size != 4) return false
-    return parts.all { part ->
-        part.isNotEmpty() && part.length <= 3 && part.all { it.isDigit() } &&
-            (part.toIntOrNull() ?: return@all false) in 0..255
-    }
+    return parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) } && plainIpv4(parts) == host
 }
 
-private fun isDnsName(host: String): Boolean {
+private fun isDnsName(labels: List<String>): Boolean {
     // A name with no dot is still valid on a local network ("router"), so the
     // requirement is per-label validity rather than a mandatory TLD.
-    val labels = host.split('.')
     if (labels.any { it.isEmpty() || it.length > 63 }) return false
     return labels.all { label ->
         label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
