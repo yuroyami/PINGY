@@ -31,6 +31,9 @@ private const val STATS_EVERY_MS = 400L
 /** With reduced motion, a graph looks for new samples this often, and moves only when there are any. */
 private const val STEP_EVERY_MS = 250L
 
+/** A reply gets old when a later probe waits this long, and longer than two such round trips. */
+private const val OLD_AFTER_US = 1_000_000L
+
 /** How many samples the list in the deck shows. */
 private const val RECENT_SAMPLES = 20
 
@@ -40,6 +43,8 @@ internal data class Reading(
     val kind: PingKind,
     /** The round trip in milliseconds. Null unless [kind] is a reply. */
     val rttMs: Double?,
+    /** True when later probes wait so long that the number may no longer be right. */
+    val isOld: Boolean = false,
 )
 
 /** One row of the list of samples. [index] names the sample for good. */
@@ -132,13 +137,21 @@ internal class PanelUiState(
     }
 
     private inline fun readNewest(counts: (PingKind) -> Boolean) {
+        val nowUs = clock.core.nowUs()
         var room = 64
         while (true) {
             history.newest(room, buffer)
+            var waitingSinceUs = nowUs
             for (i in buffer.size - 1 downTo 0) {
                 val outcome = buffer.outcome(i)
+                if (outcome.kind == PingKind.PENDING) waitingSinceUs = buffer.sentAtUs(i)
                 if (!counts(outcome.kind)) continue
-                reading = Reading(outcome.kind, if (outcome.kind == PingKind.REPLY) outcome.rttUs / 1_000.0 else null)
+                reading = if (outcome.kind == PingKind.REPLY) {
+                    val patienceUs = maxOf(OLD_AFTER_US, outcome.rttUs * 2L)
+                    Reading(outcome.kind, outcome.rttUs / 1_000.0, isOld = nowUs - waitingSinceUs > patienceUs)
+                } else {
+                    Reading(outcome.kind, rttMs = null)
+                }
                 return
             }
             if (buffer.size < room) return

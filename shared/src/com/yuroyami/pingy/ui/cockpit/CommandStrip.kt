@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -52,10 +53,15 @@ import com.yuroyami.pingy.ui.theme.PingyTheme
 internal fun CommandStrip(enabled: Boolean, presets: List<String>, onAdd: (String) -> Boolean) {
     var text by rememberSaveable { mutableStateOf("") }
     var presetsOpen by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     val add = {
         presetsOpen = false
         // The Go key of the keyboard comes here too, also before the saved panels are read.
-        if (enabled && onAdd(text)) text = ""
+        if (enabled && onAdd(text)) {
+            text = ""
+            // The keyboard covers the panel that was just added.
+            keyboard?.hide()
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         var stripSize by remember { mutableStateOf(IntSize.Zero) }

@@ -21,4 +21,14 @@ object PingyDimens {
 
     /** Icons that lie on the graph. */
     val graphControlIcon = 17.dp
+
+    /** Space between a plate on the graph and the edge of the graph. */
+    val plateMargin = 6.dp
+
+    /** The corner of the graph that belongs to the four buttons, with [plateMargin]. */
+    val controlsWidth = 194.dp
+    val controlsHeight = 42.dp
+
+    /** Corner of the plates that lie on the graph. */
+    val plateCorner = 9.dp
 }

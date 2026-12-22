@@ -12,17 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,8 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.yuroyami.pingy.GraphStyle
 import com.yuroyami.pingy.i18n.Strings
@@ -43,17 +46,20 @@ import com.yuroyami.pingy.probe.ProbeFault
 import com.yuroyami.pingy.probe.ProbePhase
 import com.yuroyami.pingy.state.Deck
 import com.yuroyami.pingy.state.PanelSettings
+import com.yuroyami.pingy.ui.common.formatRtt
 import com.yuroyami.pingy.ui.common.leftToRight
 import com.yuroyami.pingy.ui.graph.GraphCanvas
 import com.yuroyami.pingy.ui.graph.GraphConfig
 import com.yuroyami.pingy.ui.graph.GraphReadout
 import com.yuroyami.pingy.ui.graph.graphGestures
-import com.yuroyami.pingy.ui.common.formatRtt
 import com.yuroyami.pingy.ui.theme.PingyColors
 import com.yuroyami.pingy.ui.theme.PingyDimens
 import com.yuroyami.pingy.ui.theme.PingyTheme
 import com.yuroyami.pingy.ui.theme.readablePingColor
 import kotlin.math.roundToInt
+
+/** The number stays readable, but it does not look live any more. */
+private const val OLD_READING_ALPHA = 0.45f
 
 /**
  * One target: its graph, the buttons on the graph, and the deck below it.
@@ -86,16 +92,19 @@ internal fun PanelCard(
             .clip(chassis)
             .border(PingyDimens.hairline, colors.chassisBorder, chassis),
     ) {
-        status.fault?.let { FaultStrip(it) }
-        PanelGraph(
-            config = config,
-            state = state,
-            actions = actions,
-            paused = paused,
-            fault = status.fault,
-            deck = deck,
-            modifier = Modifier.height(windowHeight() * settings.canvasHeightFraction),
-        )
+        // The message lies on the graph, so nothing moves when it comes or goes.
+        Box(contentAlignment = Alignment.BottomStart) {
+            PanelGraph(
+                config = config,
+                state = state,
+                actions = actions,
+                paused = paused,
+                fault = status.fault,
+                deck = deck,
+                modifier = Modifier.height(windowHeight() * settings.canvasHeightFraction),
+            )
+            status.fault?.let { FaultStrip(it) }
+        }
         PanelDeck(deck, settings, status.address, state, actions)
     }
 }
@@ -117,13 +126,18 @@ private fun FaultStrip(fault: ProbeFault) {
         style = PingyTheme.type.label,
         modifier = Modifier
             .fillMaxWidth()
+            .background(colors.chip)
             .background(colors.faultFill)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
-/** The graph with the buttons on it. To a screen reader it is one element with a summary and actions. */
+/**
+ * The graph with the buttons on it. To a screen reader it is one element with a summary and actions.
+ *
+ * Time runs from left to right in every language, so the graph and its buttons do not mirror.
+ */
 @Composable
 private fun PanelGraph(
     config: GraphConfig,
@@ -135,6 +149,7 @@ private fun PanelGraph(
     modifier: Modifier,
 ) {
     val s = strings
+    val textDirection = LocalLayoutDirection.current
     Box(
         modifier
             .fillMaxWidth()
@@ -147,21 +162,24 @@ private fun PanelGraph(
                 graphActions(s, state.host, paused, deck, actions)
             },
     ) {
-        GraphWithReading(
-            config = config,
-            state = state,
-            paused = paused,
-            modifier = Modifier
-                .onVisibilityChanged(minFractionVisible = 0f) { state.view.onScreen = it }
-                .graphGestures(state.view, onTap = actions::toggleDeck, onLongPress = actions::resetTuning),
-        )
-        PanelControls(
-            host = state.host,
-            style = config.style,
-            deck = deck,
-            actions = actions,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-        )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            GraphWithReading(
+                config = config,
+                state = state,
+                paused = paused,
+                textDirection = textDirection,
+                modifier = Modifier
+                    .onVisibilityChanged(minFractionVisible = 0f) { state.view.onScreen = it }
+                    .graphGestures(state.view, onTap = actions::toggleDeck),
+            )
+            PanelControls(
+                host = state.host,
+                style = config.style,
+                deck = deck,
+                actions = actions,
+                modifier = Modifier.align(AbsoluteAlignment.TopRight),
+            )
+        }
     }
 }
 
@@ -182,7 +200,6 @@ private fun SemanticsPropertyReceiver.graphActions(
     }
     // The system has its own words for these two.
     if (deck == Deck.CLOSED) expand { run(actions::toggleDeck) } else collapse { run(actions::toggleDeck) }
-    onLongClick(s.resetPanelSettings) { run(actions::resetTuning) }
     customActions = listOf(
         CustomAccessibilityAction(s.inspectSamples) {
             run { if (deck != Deck.SAMPLES) actions.switchDeck(Deck.SAMPLES) }
@@ -195,7 +212,13 @@ private fun SemanticsPropertyReceiver.graphActions(
 
 /** The canvas and the text of its plate. This is the only part of the graph that a new reading composes. */
 @Composable
-private fun GraphWithReading(config: GraphConfig, state: PanelUiState, paused: Boolean, modifier: Modifier) {
+private fun GraphWithReading(
+    config: GraphConfig,
+    state: PanelUiState,
+    paused: Boolean,
+    textDirection: LayoutDirection,
+    modifier: Modifier,
+) {
     val colors = PingyTheme.colors
     val reading = state.reading
     val text = rememberUpdatedState(if (paused) strings.paused else reading?.let { plateText(it) })
@@ -214,8 +237,9 @@ private fun GraphWithReading(config: GraphConfig, state: PanelUiState, paused: B
         config = config,
         time = state.view,
         readout = readout,
-        address = leftToRight(state.host),
+        address = state.host,
         modifier = modifier,
+        textDirection = textDirection,
     )
 }
 
@@ -230,7 +254,9 @@ internal fun plateText(reading: Reading): String? = when (reading.kind) {
 }
 
 private fun plateColor(reading: Reading?, colors: PingyColors): Color = when (reading?.kind) {
-    PingKind.REPLY -> reading.rttMs?.let { readablePingColor(it.roundToInt()) } ?: colors.label
+    PingKind.REPLY -> reading.rttMs?.let { readablePingColor(it.roundToInt()) }
+        ?.copy(alpha = if (reading.isOld) OLD_READING_ALPHA else 1f)
+        ?: colors.label
     PingKind.TIMEOUT, PingKind.LOCAL_FAULT -> colors.fault
     else -> colors.label
 }

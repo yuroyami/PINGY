@@ -1,6 +1,7 @@
 package com.yuroyami.pingy.ui.graph
 
 import com.yuroyami.pingy.GraphStyle
+import com.yuroyami.pingy.logic.LocalFault
 import com.yuroyami.pingy.logic.PingKind
 import com.yuroyami.pingy.oldgraph.OldPing
 import com.yuroyami.pingy.oldgraph.oldFoldColumns
@@ -79,6 +80,15 @@ class GraphProjectorTest {
         assertEquals(1, kept(fast, slow))
         assertEquals(2, kept(fast, slow, waiting))
         assertEquals(3, kept(fast, slow, waiting, lost))
+    }
+
+    @Test
+    fun only_a_probe_without_an_answer_is_lost() {
+        for (kind in PingKind.entries) {
+            val fault = LocalFault.SEND_FAILED.takeIf { kind == PingKind.LOCAL_FAULT }
+            val frame = project(TestHistory(listOf(TestSample(1_000_000, kind, rttUs = 20_000, fault = fault))))
+            assertEquals(kind == PingKind.TIMEOUT, frame.lost[0], "$kind")
+        }
     }
 
     /** With pixel columns a group changes as it scrolls, so a spike can come and go. */

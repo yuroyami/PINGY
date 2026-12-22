@@ -25,6 +25,7 @@ internal class GraphRenderer(
     private val projector = GraphProjector(table, rules)
     private val bars = BarsPainter()
     private val ridge = RidgePainter()
+    private val losses = LossPainter(colors)
     private val edge = EdgePainter(colors)
 
     // These follow the canvas size and the config, and stay the same from frame to frame.
@@ -71,6 +72,7 @@ internal class GraphRenderer(
                 GraphStyle.MOUNTAIN_SLOPES -> ridge.draw(canvas, frame, scale, with(scope) { RidgeCrest.toPx() })
             }
         }
+        losses.draw(scope, frame)
         edge.draw(scope, frame, frameMs, held, animated)
         hud.drawLandmarks(scope, scale)
         readout.text?.let { hud.drawPlate(scope, it, readout.color) }

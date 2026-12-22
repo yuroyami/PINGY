@@ -118,6 +118,7 @@ internal class GraphProjector(
             out.endX[slot] = if (slot + 1 == out.count) scale.widthPx
                              else scale.xOf(ageMs(samples.sentAtUs(out.sample[slot + 1]), viewUs))
             out.waiting[slot] = kind == PingKind.PENDING
+            out.lost[slot] = kind == PingKind.TIMEOUT
 
             if (kind != PingKind.REPLY && kind != PingKind.PENDING) {
                 out.height[slot] = 0f

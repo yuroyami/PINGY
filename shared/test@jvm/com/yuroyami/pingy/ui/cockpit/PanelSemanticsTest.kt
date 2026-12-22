@@ -1,5 +1,6 @@
 package com.yuroyami.pingy.ui.cockpit
 
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.AccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
@@ -71,12 +72,16 @@ class PanelSemanticsTest {
     }
 
     @Test
-    fun the_long_press_has_an_action_with_a_name() = withPanels { run ->
+    fun a_long_press_changes_no_setting() = withPanels { run ->
+        assertNull(graph(run).getOrNull(SemanticsActions.OnLongClick))
         cockpit.edit(FAST_HOST) { it.copy(roof = 300) }
         live(run, 32)
-        assertEquals(EnStrings.resetPanelSettings, graph(run)[SemanticsActions.OnLongClick].label)
-        graph(run).perform(SemanticsActions.OnLongClick)
-        assertEquals(1_000, panels[0].settings.roof)
+        val graph = run.scene.graphOf(FAST_HOST).boundsInRoot
+        run.touch(PointerEventType.Press, graph.center.x, graph.center.y)
+        live(run, 800)
+        run.touch(PointerEventType.Release, graph.center.x, graph.center.y)
+        live(run, 32)
+        assertEquals(300, panels[0].settings.roof)
     }
 
     @Test

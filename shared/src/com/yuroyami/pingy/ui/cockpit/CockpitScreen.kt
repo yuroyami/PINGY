@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -38,12 +40,14 @@ import com.yuroyami.pingy.ui.theme.PingyTheme
 /** The main screen: the header with the command strip, and the panels below it. */
 @Composable
 fun CockpitScreen(cockpit: Cockpit, onOpenAbout: () -> Unit) {
+    // The host of a new panel, until the panel is in view.
+    var added by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().cockpitBackground(PingyTheme.colors)) {
         Scaffold(
             containerColor = Color.Transparent,
             // The background goes to the edges of the window. The content stays clear of the system bars.
             contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = { CockpitHeader(cockpit, onOpenAbout) },
+            topBar = { CockpitHeader(cockpit, onOpenAbout, onAdded = { added = it }) },
         ) { insets ->
             val load by cockpit.load.collectAsState()
             val panels by cockpit.panels.collectAsState()
@@ -51,7 +55,7 @@ fun CockpitScreen(cockpit: Cockpit, onOpenAbout: () -> Unit) {
                 if (load is LoadState.Failed) {
                     StoreRecoveryBar(onRetry = cockpit::retryLoad, onStartFresh = cockpit::startFresh)
                 }
-                if (panels.isEmpty()) NoPanels(load) else CockpitPanels(cockpit, panels)
+                if (panels.isEmpty()) NoPanels(load) else CockpitPanels(cockpit, panels, added, onShown = { added = null })
             }
         }
     }
@@ -79,12 +83,12 @@ private fun Modifier.cockpitBackground(colors: PingyColors): Modifier = backgrou
 
 /** The panels with what they share: one frame clock, and their state while they are off screen. */
 @Composable
-private fun CockpitPanels(cockpit: Cockpit, panels: List<Panel>) {
+private fun CockpitPanels(cockpit: Cockpit, panels: List<Panel>, added: String?, onShown: () -> Unit) {
     val states = remember(cockpit) { PanelStates(cockpit.clock) }
     LaunchedEffect(states) { states.clock.run() }
     LaunchedEffect(states, panels) { states.keepOnly(panels) }
     val settings by cockpit.settings.collectAsState()
-    PanelArea(panels, settings.layout) { panel ->
+    PanelArea(panels, settings.layout, added, onShown) { panel ->
         val actions = remember(cockpit, panel.session) { CockpitPanelActions(cockpit, panel.session) }
         CockpitPanel(panel, settings.graphStyle, states.of(panel.session), actions)
     }

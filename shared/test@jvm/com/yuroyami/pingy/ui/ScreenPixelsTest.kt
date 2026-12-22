@@ -1,6 +1,7 @@
 package com.yuroyami.pingy.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.LayoutDirection
 import com.yuroyami.pingy.PanelLayout
 import com.yuroyami.pingy.i18n.ArStrings
@@ -23,6 +24,7 @@ import com.yuroyami.pingy.ui.harness.FAST_HOST
 import com.yuroyami.pingy.ui.harness.Near
 import com.yuroyami.pingy.ui.harness.PixelImage
 import com.yuroyami.pingy.ui.harness.SLOW_HOST
+import com.yuroyami.pingy.ui.harness.SceneRun
 import com.yuroyami.pingy.ui.harness.SceneSize
 import com.yuroyami.pingy.ui.harness.StillCockpit
 import com.yuroyami.pingy.ui.harness.TwoPanels
@@ -86,16 +88,16 @@ class ScreenPixelsTest {
     }
 
     @Test
-    fun preset_menu() = check("main-presets", TwoPanels, press = EnStrings.presetTargets)
+    fun preset_menu() = check("main-presets", TwoPanels, act = { scene.press(EnStrings.presetTargets) })
 
     // The next three stop half way, so they also hold the timing of the animations.
 
     @Test
     fun preset_menu_half_open() =
-        check("main-presets-opening", TwoPanels, press = EnStrings.presetTargets, atMs = 416)
+        check("main-presets-opening", TwoPanels, act = { scene.press(EnStrings.presetTargets) }, atMs = 416)
 
     @Test
-    fun deck_half_changed() = check("main-deck-changing", TwoPanels, press = EnStrings.panelSettings, atMs = 480)
+    fun deck_half_changed() = check("main-deck-changing", TwoPanels, act = { scene.press(EnStrings.panelSettings) }, atMs = 480)
 
     @Test
     fun reading_half_way_to_its_colour() = check("main-reading-fading", TwoPanels, atMs = 80) {
@@ -103,7 +105,13 @@ class ScreenPixelsTest {
     }
 
     @Test
-    fun help_under_the_statistics() = check("main-help", TwoPanels, press = EnStrings.whatDoTheseMean)
+    fun help_under_the_statistics() = check("main-help", TwoPanels, act = { scene.press(EnStrings.whatDoTheseMean) })
+
+    @Test
+    fun a_finger_reads_the_graph() = check("main-scrub", TwoPanels, act = {
+        val graph = scene.graphOf(FAST_HOST).boundsInRoot
+        touch(PointerEventType.Press, graph.center.x, graph.center.y)
+    })
 
     @Test
     fun first_run() = check("main-first-run", ReadResult.Empty) { Main(it) }
@@ -141,22 +149,22 @@ class ScreenPixelsTest {
         settings: CockpitSettings,
         size: SceneSize = SceneSize(360, 780),
         strings: Strings = EnStrings,
-        press: String? = null,
+        act: (SceneRun.() -> Unit)? = null,
         atMs: Long = 960,
         setUp: StillCockpit.() -> Unit = {},
-    ) = check(name, ReadResult.Loaded(settings, 0), size, strings, press, atMs, setUp) { Main(it) }
+    ) = check(name, ReadResult.Loaded(settings, 0), size, strings, act, atMs, setUp) { Main(it) }
 
     private fun check(
         name: String,
         saved: ReadResult?,
         size: SceneSize = SceneSize(360, 780),
         strings: Strings = EnStrings,
-        press: String? = null,
+        act: (SceneRun.() -> Unit)? = null,
         atMs: Long = 960,
         setUp: StillCockpit.() -> Unit = {},
         content: @Composable (Cockpit) -> Unit,
     ) {
-        fun draw() = draw(saved, size, strings, press, atMs, setUp, content)
+        fun draw() = draw(saved, size, strings, act, atMs, setUp, content)
         val (first, ridge) = draw()
         assertTrue(first.colorCount() > 20, "$name is almost blank: ${first.colorCount()} colours")
         requireSame("$name-twice", first, draw().first)
@@ -168,7 +176,7 @@ class ScreenPixelsTest {
         saved: ReadResult?,
         size: SceneSize,
         strings: Strings,
-        press: String?,
+        act: (SceneRun.() -> Unit)?,
         atMs: Long,
         setUp: StillCockpit.() -> Unit,
         content: @Composable (Cockpit) -> Unit,
@@ -177,9 +185,9 @@ class ScreenPixelsTest {
         if (hasPanels) still.fillTwo()
         still.setUp()
         still.open(size, strings, content).use { run ->
-            if (press != null) {
-                run.play(PRESS_AT_MS)
-                run.scene.press(press)
+            if (act != null) {
+                run.play(ACT_AT_MS)
+                run.act()
             }
             val picture = run.play(atMs - run.atMs + 1)
             val ridge = if (hasPanels) Near(run.scene.graphOf(FAST_HOST).boundsInRoot, RIDGE_TOLERANCE) else null
@@ -188,4 +196,4 @@ class ScreenPixelsTest {
     }
 }
 
-private const val PRESS_AT_MS = 320L
+private const val ACT_AT_MS = 320L

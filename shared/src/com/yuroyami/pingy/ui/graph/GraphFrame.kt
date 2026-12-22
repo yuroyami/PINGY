@@ -40,6 +40,9 @@ internal class GraphFrame {
     /** True while the probe waits for its reply. */
     var waiting = BooleanArray(0)
 
+    /** True when the probe got no answer. A fault on this device is no loss. */
+    var lost = BooleanArray(0)
+
     /** The highest bar, as a share of the canvas height. */
     var peak = 0f
 
@@ -64,6 +67,7 @@ internal class GraphFrame {
         ageMs = FloatArray(slots)
         levelMs = IntArray(slots)
         waiting = BooleanArray(slots)
+        lost = BooleanArray(slots)
     }
 
     /** True when the ridge draws a slope from [slot] to the next one, and not a level line. */

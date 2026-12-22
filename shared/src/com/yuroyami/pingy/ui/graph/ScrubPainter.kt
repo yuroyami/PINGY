@@ -43,7 +43,7 @@ internal class ScrubPainter(
         scope.drawMark(frame, slot, cursorX.coerceIn(0f, scope.size.width))
         val text = describe(frame, samples, slot)
         val layout = chip?.takeIf { text == chipText }
-            ?: measurer.measure(AnnotatedString(text), style).also {
+            ?: measurer.measure(AnnotatedString(text), style, layoutDirection = line).also {
                 chip = it
                 chipText = text
             }

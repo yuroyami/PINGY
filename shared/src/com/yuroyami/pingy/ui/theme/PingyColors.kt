@@ -1,7 +1,7 @@
 package com.yuroyami.pingy.ui.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -49,7 +49,12 @@ class PingyColors(
     val graphLine: Color,
     val axisText: Color,
     val peakLine: Color,
+    /** Under the reading. */
     val plate: Color,
+    /** Under the buttons on the graph. */
+    val controlPlate: Color,
+    /** Under the number of a latency line. */
+    val axisPlate: Color,
     val chip: Color,
     val chipText: Color,
     /** Neutral that a waiting probe is washed toward, so it looks provisional. */
@@ -93,13 +98,19 @@ val CockpitColors = PingyColors(
     graphLine = Color.White,
     axisText = Color(200, 200, 220, 170),
     peakLine = Color(0xFFE2E8EF),
-    plate = Color(0xB3101010),
+    plate = Color(0xE6101010),
+    controlPlate = Color(0xD9101010),
+    axisPlate = Color(0xA6101010),
     chip = Color(0xE6141414),
     chipText = Color.White,
     pending = Color(0xFF8A95A3),
 
-    // The surfaces are dark, but the Material components use the light scheme.
-    material = lightColorScheme(),
+    material = darkColorScheme(
+        primary = Color(0xFF5CFF7F),
+        onSurfaceVariant = Color(0xFF8A95A3),
+        outline = Color(0xFF8A95A3),
+        surfaceContainerHighest = Color(0xFF2A3442),
+    ),
 )
 
 internal val LocalPingyColors = staticCompositionLocalOf { CockpitColors }

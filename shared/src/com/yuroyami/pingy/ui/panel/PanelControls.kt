@@ -1,6 +1,7 @@
 package com.yuroyami.pingy.ui.panel
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -13,6 +14,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -22,7 +27,7 @@ import com.yuroyami.pingy.state.Deck
 import com.yuroyami.pingy.ui.theme.PingyDimens
 import com.yuroyami.pingy.ui.theme.PingyTheme
 
-/** The four buttons on the graph: style, recent samples, settings and remove. */
+/** The four buttons on the graph: style, recent samples, settings and remove. They lie on one dark plate. */
 @Composable
 internal fun PanelControls(
     host: String,
@@ -32,7 +37,19 @@ internal fun PanelControls(
     modifier: Modifier = Modifier,
 ) {
     val s = strings
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val plate = PingyTheme.colors.controlPlate
+    Row(
+        modifier.padding(end = PingyDimens.plateMargin).drawBehind {
+            val plateWidth = (PingyDimens.controlsWidth - PingyDimens.plateMargin).toPx()
+            drawRoundRect(
+                color = plate,
+                topLeft = Offset(size.width - plateWidth, PingyDimens.plateMargin.toPx()),
+                size = Size(plateWidth, (PingyDimens.controlsHeight - PingyDimens.plateMargin).toPx()),
+                cornerRadius = CornerRadius(PingyDimens.plateCorner.toPx()),
+            )
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ControlButton(styleIcon(style), s.switchPanelStyle, onClick = actions::switchStyle)
         DeckButton(Icons.AutoMirrored.Filled.List, s.inspectSamples, Deck.SAMPLES, deck, actions)
         DeckButton(Icons.Filled.Settings, s.panelSettings, Deck.SETTINGS, deck, actions)

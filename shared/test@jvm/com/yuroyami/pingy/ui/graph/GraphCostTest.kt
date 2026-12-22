@@ -12,10 +12,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.yuroyami.pingy.GraphStyle
 import com.yuroyami.pingy.i18n.EnStrings
-import com.yuroyami.pingy.oldgraph.OldGraphPainter
-import com.yuroyami.pingy.oldgraph.OldLook
-import com.yuroyami.pingy.oldgraph.oldReadableColor
 import com.yuroyami.pingy.ui.theme.CockpitColors
+import com.yuroyami.pingy.ui.theme.readablePingColor
 import org.jetbrains.skia.Picture
 import org.jetbrains.skia.PictureRecorder
 import org.jetbrains.skia.Rect
@@ -24,7 +22,9 @@ import java.lang.management.ManagementFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
+
+/** The limit for one frame with 10 ms between probes. A frame has 16 ms, and garbage makes it late. */
+private const val MOST_BYTES = 64L * 1024
 
 /** What one frame costs: the bytes it allocates, and the time to record and to rasterize it. */
 class GraphCostTest {
@@ -73,14 +73,14 @@ class GraphCostTest {
     }
 
     @Test
-    fun a_frame_costs_less_than_before() {
+    fun a_frame_allocates_little() {
         val load = ManagementFactory.getOperatingSystemMXBean().systemLoadAverage
         println("cost: machine load $load on ${Runtime.getRuntime().availableProcessors()} processors")
         for (everyMs in listOf(200, 10)) for (style in GraphStyle.entries) {
             val history = TestHistory.mixed(seed = 1, everyMs = everyMs)
-            val (old, new) = measure(oldFrame(history, style), newFrame(history, style))
-            println("cost $style, one probe per $everyMs ms: old $old, new $new")
-            assertTrue(new.recordBytes < old.recordBytes, "$style allocates more than before")
+            val cost = measure(frame(history, style))
+            println("cost $style, one probe per $everyMs ms: $cost")
+            assertTrue(cost.recordBytes < MOST_BYTES, "$style allocates ${cost.recordBytes} bytes for each frame")
         }
     }
 
@@ -92,67 +92,45 @@ class GraphCostTest {
     }
 
     /**
-     * Medians, taken after a warm-up. The renderers take turns, so the load of the machine hits all
-     * of them alike. Every frame shows a later moment and a new number colour.
+     * Medians, taken after a warm-up. Every frame shows a later moment and a new number colour.
      */
-    private fun measure(vararg draws: DrawScope.(Long) -> Unit): List<Cost> {
+    private fun measure(draw: DrawScope.(Long) -> Unit): Cost {
         val scope = CanvasDrawScope()
         val surface = Surface.makeRasterN32Premul(size.width.toInt(), size.height.toInt())
         var frame = 0L
-        fun record(draw: DrawScope.(Long) -> Unit): Picture {
+        fun record(): Picture {
+            frame++
             val recorder = PictureRecorder()
             val canvas = recorder.beginRecording(Rect.makeWH(size.width, size.height)).asComposeCanvas()
             scope.draw(density, LayoutDirection.Ltr, canvas, size) { draw(frame * 16 % 900) }
             return recorder.finishRecordingAsPicture().also { recorder.close() }
         }
-        repeat(400) { frame++; for (draw in draws) record(draw).close() }
-        val recordNs = draws.map { LongArray(300) }
-        val rasterNs = draws.map { LongArray(300) }
-        val bytes = draws.map { LongArray(300) }
+        repeat(400) { record().close() }
+        val recordNs = LongArray(300)
+        val rasterNs = LongArray(300)
+        val bytes = LongArray(300)
         for (run in 0 until 300) {
-            frame++
-            for ((index, draw) in draws.withIndex()) {
-                val allocated = threads.currentThreadAllocatedBytes
-                val started = System.nanoTime()
-                val picture = record(draw)
-                recordNs[index][run] = System.nanoTime() - started
-                bytes[index][run] = threads.currentThreadAllocatedBytes - allocated
-                val rasterStarted = System.nanoTime()
-                surface.canvas.drawPicture(picture)
-                rasterNs[index][run] = System.nanoTime() - rasterStarted
-                picture.close()
-            }
+            val allocated = threads.currentThreadAllocatedBytes
+            val started = System.nanoTime()
+            val picture = record()
+            recordNs[run] = System.nanoTime() - started
+            bytes[run] = threads.currentThreadAllocatedBytes - allocated
+            val rasterStarted = System.nanoTime()
+            surface.canvas.drawPicture(picture)
+            rasterNs[run] = System.nanoTime() - rasterStarted
+            picture.close()
         }
         surface.close()
-        return draws.indices.map {
-            Cost(recordNs[it].median() / 1_000.0, bytes[it].median(), rasterNs[it].median() / 1_000.0)
-        }
+        return Cost(recordNs.median() / 1_000.0, bytes.median(), rasterNs.median() / 1_000.0)
     }
 
     private fun LongArray.median(): Long = sorted()[size / 2]
 
-    private fun measurer(cache: Int) =
-        TextMeasurer(createFontFamilyResolver(), density, LayoutDirection.Ltr, cache)
+    private fun numberColor(ms: Long): Color = readablePingColor((ms * 7 % 1_500).toInt())
 
-    private fun numberColor(ms: Long): Color = oldReadableColor((ms * 7 % 1_500).toInt())
-
-    private fun oldFrame(history: TestHistory, style: GraphStyle): DrawScope.(Long) -> Unit {
-        val painter = OldGraphPainter()
-        val measurer = measurer(cache = 8)
-        val look = OldLook(style, interFont = FontFamily.Default, s = EnStrings)
-        return { ms ->
-            with(painter) {
-                draw(
-                    history.old, { history.endMark + ms.milliseconds }, history.endMark, look, "124 ms",
-                    numberColor(ms), null, 0L, measurer, ms,
-                )
-            }
-        }
-    }
-
-    private fun newFrame(history: TestHistory, style: GraphStyle): DrawScope.(Long) -> Unit {
+    private fun frame(history: TestHistory, style: GraphStyle): DrawScope.(Long) -> Unit {
         val renderer = GraphRenderer(table, CockpitColors, GraphRules())
-        val measurer = measurer(cache = 0)
+        val measurer = TextMeasurer(createFontFamilyResolver(), density, LayoutDirection.Ltr, cacheSize = 0)
         val hud = HudPainter(measurer, FontFamily.Default, CockpitColors, "1.1.1.1", 1f)
         val scrub = ScrubPainter(measurer, FontFamily.Default, CockpitColors, table, EnStrings, 1f, LayoutDirection.Ltr)
         val config = GraphConfig(style, 1_000, 15f, 5_000)

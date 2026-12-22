@@ -42,13 +42,14 @@ import com.yuroyami.pingy.ui.panel.styleIcon
 import com.yuroyami.pingy.ui.theme.PingyDimens
 import com.yuroyami.pingy.ui.theme.PingyTheme
 
-/** The wordmark row, the command strip and the notice line. */
+/** The wordmark row, the command strip and the notice line. [onAdded] gets the host of a new panel. */
 @Composable
-internal fun CockpitHeader(cockpit: Cockpit, onOpenAbout: () -> Unit) {
+internal fun CockpitHeader(cockpit: Cockpit, onOpenAbout: () -> Unit, onAdded: (host: String) -> Unit) {
     val load by cockpit.load.collectAsState()
     val settings by cockpit.settings.collectAsState()
     val notice by cockpit.notices.current.collectAsState()
     val ready = load != LoadState.Loading
+    val gridFits = gridFits()
     Column(
         Modifier
             .fillMaxWidth()
@@ -60,10 +61,10 @@ internal fun CockpitHeader(cockpit: Cockpit, onOpenAbout: () -> Unit) {
             style = settings.graphStyle,
             enabled = ready,
             onOpenAbout = onOpenAbout,
-            onNextLayout = cockpit::showNextLayout,
+            onNextLayout = { cockpit.showNextLayout(gridFits) },
             onSwitchStyle = cockpit::switchStyleOfAll,
         )
-        CommandStrip(enabled = ready, presets = Constants.iplist, onAdd = cockpit::addTyped)
+        CommandStrip(enabled = ready, presets = Constants.iplist, onAdd = { cockpit.addTyped(it, onAdded) })
         NoticeLine(notice, onDismiss = cockpit.notices::dismiss)
     }
 }
@@ -118,9 +119,15 @@ internal val GraphStyle.other: GraphStyle
 internal fun styleNotice(style: GraphStyle): (Strings) -> String =
     if (style == GraphStyle.PINGLETTES) Strings::allPanelsBars else Strings::allPanelsRidge
 
-private fun Cockpit.showNextLayout() {
-    val all = PanelLayout.entries
-    val next = all[(settings.value.layout.ordinal + 1) % all.size]
+/** A grid with one column looks like the stack, so it is skipped when two columns do not fit. */
+internal fun PanelLayout.next(gridFits: Boolean): PanelLayout = when (this) {
+    PanelLayout.COLUMN -> if (gridFits) PanelLayout.GRID else PanelLayout.PAGER
+    PanelLayout.GRID -> PanelLayout.PAGER
+    PanelLayout.PAGER -> PanelLayout.COLUMN
+}
+
+private fun Cockpit.showNextLayout(gridFits: Boolean) {
+    val next = settings.value.layout.next(gridFits)
     setLayout(next)
     notices.post(
         when (next) {
@@ -143,7 +150,7 @@ private fun Cockpit.switchStyleOfAll() {
 }
 
 /** Adds what the user typed and says what happened. True when the field has done its work. */
-private fun Cockpit.addTyped(text: String): Boolean {
+private fun Cockpit.addTyped(text: String, onAdded: (host: String) -> Unit): Boolean {
     val host = when (val parsed = parseTarget(text)) {
         is TargetParse.Valid -> parsed.host
         is TargetParse.Invalid -> {
@@ -159,5 +166,7 @@ private fun Cockpit.addTyped(text: String): Boolean {
             AddResult.AtCapacity -> it.panelLimitReached
         }
     }
-    return result == AddResult.Added
+    if (result != AddResult.Added) return false
+    onAdded(host)
+    return true
 }

@@ -1,17 +1,16 @@
 package com.yuroyami.pingy.ui.panel
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -30,9 +29,10 @@ import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.state.PanelSettings
 import com.yuroyami.pingy.state.SliderScale
 import com.yuroyami.pingy.state.Sliders
-import com.yuroyami.pingy.ui.common.leftToRight
+import com.yuroyami.pingy.ui.common.PingySwitch
 import com.yuroyami.pingy.ui.common.formatFloat1
 import com.yuroyami.pingy.ui.common.formatTimeframe
+import com.yuroyami.pingy.ui.common.leftToRight
 import com.yuroyami.pingy.ui.theme.PingyDimens
 import com.yuroyami.pingy.ui.theme.PingyTheme
 import kotlin.math.roundToInt
@@ -87,14 +87,14 @@ internal fun SettingsDeck(settings: PanelSettings, address: String?, actions: Pa
             scale = Sliders.roof,
         ) { stop -> actions.edit { it.copy(roof = stop.toInt()) } }
 
-        ResetAndPause(settings.host, settings.paused, actions)
-
         SettingSlider(
             name = s.settingHeight,
             value = settings.canvasHeightFraction,
             shown = leftToRight("${(settings.canvasHeightFraction * 100).roundToInt()}%"),
             scale = Sliders.canvasHeightFraction,
         ) { stop -> actions.edit { it.copy(canvasHeightFraction = stop) } }
+
+        ResetAndPause(settings.host, settings.paused, actions)
     }
 }
 
@@ -113,36 +113,29 @@ private fun AddressRow(host: String, address: String?, remembered: Boolean, onRe
             modifier = Modifier.weight(1f),
         )
         Text(text = s.remember, color = colors.label, letterSpacing = 1.2.sp, style = type.tiny)
-        Switch(
-            checked = remembered,
-            onCheckedChange = onRemember,
-            modifier = Modifier.scale(0.62f).semantics { contentDescription = s.remember },
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.switchTrack),
-        )
+        PingySwitch(s.remember, remembered, onRemember, scale = 0.62f)
     }
 }
 
+/** Two text buttons on one line. When they do not fit, each one gets a line. */
 @Composable
 private fun ResetAndPause(host: String, paused: Boolean, actions: PanelActions) {
     val s = strings
     val colors = PingyTheme.colors
     val type = PingyTheme.type
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             text = s.resetPanelSettings,
             color = colors.brand,
             style = type.small,
             modifier = Modifier
-                .weight(1f, fill = false)
                 .clickable(role = Role.Button, onClick = actions::resetTuning)
                 .padding(vertical = 14.dp, horizontal = 4.dp),
         )
-        Spacer(Modifier.weight(1f))
         Text(
             text = if (paused) s.resumeTarget(host) else s.pauseTarget(host),
             color = colors.brand,
             style = type.small,
-            textAlign = TextAlign.End,
             modifier = Modifier
                 .clickable(role = Role.Button) { actions.setPaused(!paused) }
                 .padding(vertical = 14.dp, horizontal = 4.dp),

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
 import com.yuroyami.pingy.i18n.strings
 import com.yuroyami.pingy.ui.theme.CockpitColors
 import com.yuroyami.pingy.ui.theme.PingyTheme
@@ -41,6 +42,8 @@ internal fun GraphCanvas(
     modifier: Modifier = Modifier,
     rules: GraphRules = GraphRules(),
     animated: Boolean = !PingyTheme.motion.reduced,
+    /** The direction of a sentence on the canvas. The graph itself always runs from left to right. */
+    textDirection: LayoutDirection = LocalLayoutDirection.current,
 ) {
     val colors = PingyTheme.colors
     val family = PingyTheme.type.family
@@ -49,14 +52,13 @@ internal fun GraphCanvas(
     // The painters keep their own layouts, so the measurer needs no cache.
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val textScale = canvasTextScale(LocalDensity.current.fontScale)
-    val direction = LocalLayoutDirection.current
 
     val renderer = remember(table, colors, rules) { GraphRenderer(table, colors, rules) }
     val hud = remember(measurer, family, colors, address, textScale) {
         HudPainter(measurer, family, colors, address, textScale)
     }
-    val scrub = remember(measurer, family, colors, table, words, textScale, direction) {
-        ScrubPainter(measurer, family, colors, table, words, textScale, direction)
+    val scrub = remember(measurer, family, colors, table, words, textScale, textDirection) {
+        ScrubPainter(measurer, family, colors, table, words, textScale, textDirection)
     }
 
     // Its own layer, so a frame does not draw the panel around it again.

@@ -46,10 +46,10 @@ internal fun StatsDeck(stats: PanelStats) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp)) {
         BasicText(
             text = statsLine(stats, s, colors, LocalLayoutDirection.current),
-            // A narrow panel first gets smaller text, then a second line.
+            // Small text is better than a number without its end.
             maxLines = 2,
             style = type.statsStrip.copy(color = colors.text),
-            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 0.25.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = 1.sp, maxFontSize = 15.sp, stepSize = 0.25.sp),
         )
         Text(
             text = s.whatDoTheseMean,
