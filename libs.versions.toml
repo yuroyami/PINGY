@@ -4,27 +4,27 @@
 
 [versions] ########################################################################################
 ## Multiplatform
-kermit = "2.2.0"
+kermit = "2.2.1"
 lyricist = "1.9.0"
 compose-multiplatform-icons = "1.7.3"
 compose-material3 = "1.13.0"
 lifecycleViewmodelCompose = "2.11.0"
 navigation3Runtime = "1.2.0"
 navigation3Ui = "1.2.0"
-koroutines = "1.11.0"
-kotlinx-datetime = "0.8.0"
-datastore = "1.3.0"
+koroutines = "1.12.0-rc01"
+kotlinx-datetime = "0.9.0"
+datastore = "1.4.0-alpha01"
 
 ## Android-only
 coreSplashscreen = "1.2.0"
 activityCompose = "1.14.0-alpha03"
 appcompat = "1.8.0"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 
 ## Build tools
 # Android Lint for tools/android-lint. Lint 32.x.y belongs to the Android Gradle plugin 9.x.y, so it
 # follows the newest stable Android Gradle plugin release.
-androidLint = "32.4.1"
+androidLint = "32.5.3"
 
 
 [libraries] #######################################################################################

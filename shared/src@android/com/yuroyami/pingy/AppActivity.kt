@@ -1,5 +1,6 @@
 package com.yuroyami.pingy
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,9 @@ class AppActivity : ComponentActivity() {
 
         /* Tweaking some window UI elements */
         applyActivityUiProperties()
+
+        // The theme already says it. Some MIUI versions read only the flag on the view.
+        if (Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
 
         /** Jetpack Compose */
         setContent {
