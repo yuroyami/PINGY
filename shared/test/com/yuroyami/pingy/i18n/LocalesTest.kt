@@ -83,7 +83,7 @@ class LocalesTest {
             assertTrue(tag.isNotBlank(), "blank language tag")
             assertTrue(
                 Regex("^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$").matches(tag),
-                "`$tag` is not a BCP-47 tag Lyricist will match",
+                "`$tag` is not a BCP-47 tag",
             )
         }
     }

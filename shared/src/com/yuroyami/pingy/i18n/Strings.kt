@@ -3,9 +3,7 @@ package com.yuroyami.pingy.i18n
 /**
  * Every user-visible string in Pingy.
  *
- * A plain data class rather than a code-generated catalogue: Lyricist's runtime
- * API needs no annotation processor, which keeps translations independent of
- * KSP's lag behind new Kotlin releases.
+ * It is a plain data class, so a missing translation is a compile error.
  *
  * Rules for adding entries:
  * - Anything a person reads belongs here, including accessibility descriptions.

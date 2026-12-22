@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.yuroyami.pingy.state.STORE_FILE_NAME
 import com.yuroyami.pingy.utils.MAX_INTERVAL_MS
 import com.yuroyami.pingy.utils.loggye
 import com.yuroyami.pingy.utils.pingyDataStoreDir
@@ -98,9 +99,6 @@ sealed interface StoreLoad {
     /** The store exists but could not be read or decoded. Never overwrite it. */
     data class Failed(val message: String) : StoreLoad
 }
-
-/** File name of the preferences store, shared by the platform directory actuals. */
-const val STORE_FILE_NAME: String = "pingy.preferences_pb"
 
 internal val json = Json { ignoreUnknownKeys = true }
 

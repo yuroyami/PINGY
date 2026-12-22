@@ -5,7 +5,6 @@
 [versions] ########################################################################################
 ## Multiplatform
 kermit = "2.2.1"
-lyricist = "1.9.0"
 compose-multiplatform-icons = "1.7.3"
 compose-material3 = "1.13.0"
 lifecycleViewmodelCompose = "2.11.0"
@@ -34,7 +33,6 @@ kotlin-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-te
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 logging-kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
-lyricist = { module = "cafe.adriel.lyricist:lyricist", version.ref = "lyricist" }
 
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-multiplatform-icons" }

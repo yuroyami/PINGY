@@ -1,6 +1,6 @@
 package com.yuroyami.pingy.utils
 
-import com.yuroyami.pingy.logic.STORE_FILE_NAME
+import com.yuroyami.pingy.state.STORE_FILE_NAME
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager

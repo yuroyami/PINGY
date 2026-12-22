@@ -28,8 +28,6 @@ dependencies:
   - $libs.navigation3.runtime
   - $libs.navigation3.ui
   - $libs.logging.kermit
-  # Localization. Runtime API only, with no annotation processor: translations do not wait for KSP.
-  - $libs.lyricist
 
 dependencies@android:
   - $libs.jetpack.activity.compose

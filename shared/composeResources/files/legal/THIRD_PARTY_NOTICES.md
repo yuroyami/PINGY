@@ -56,14 +56,6 @@ Apache-2.0. 124 modules across 35 groups:
 - `androidx.viewpager`: `viewpager`
 - `androidx.window`: `window`, `window-core`, `window-core-android`
 
-### Cafe Adriel
-
-Apache-2.0. 1 module in 1 group:
-
-- `cafe.adriel.lyricist`: `lyricist` (with its `lyricist-core` and per-platform
-  artifacts). Supplies the runtime translation lookup for the 21 language
-  catalogues.
-
 ### Compose Multiplatform (JetBrains)
 
 Apache-2.0. 34 modules across 7 groups:

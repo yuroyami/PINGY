@@ -1,6 +1,6 @@
 package com.yuroyami.pingy.utils
 
-import com.yuroyami.pingy.logic.STORE_FILE_NAME
+import com.yuroyami.pingy.state.STORE_FILE_NAME
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import platform.Foundation.NSApplicationSupportDirectory

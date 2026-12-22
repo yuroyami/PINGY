@@ -8,6 +8,7 @@ import com.yuroyami.pingy.ui.about.LegalScreenUI
 import com.yuroyami.pingy.ui.main.MainScreenUI
 import kotlinx.serialization.Serializable
 
+@Serializable
 sealed interface Screen : NavKey {
 
     @Composable
