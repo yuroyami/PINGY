@@ -36,6 +36,8 @@ xcodebuild -project iosApp/module.xcodeproj -scheme app -configuration Debug -sd
 - Tests that use real time (`Thread.sleep`, `runBlocking` with `delay`) go in `shared/test@jvm`. Everything else goes in `shared/test`, so it runs on both runtimes.
 - A test never needs a reply from the internet. Use `127.0.0.1`, `::1`, or an address that never answers, such as `192.0.2.1`.
 - Never make a test pass by deleting its assertion or by skipping it on CI.
+- `ScreenPixelsTest` and `PingyUiTest` draw whole screens and compare them with the pictures in `build/ui-baseline/`. Git ignores that folder, because fonts differ between machines. The first run records the pictures and reports the tests as skipped, so run the tests once before you change the UI.
+- When a picture differs, the test writes the old picture, the new one and the difference to `build/ui-failures/`. When the change is wanted, delete that one picture from `build/ui-baseline/` and run the test again.
 
 ## Strings
 
@@ -46,8 +48,11 @@ xcodebuild -project iosApp/module.xcodeproj -scheme app -configuration Debug -sd
 ## Code
 
 - The C core stays one header, `shared/cinterop@ios/include/icmp_core.h`. It must compile with the NDK, the host `cc` and Kotlin/Native cinterop. Use `static inline`, and keep JNI out of the header.
+- `ProbeHub` runs one loop for all targets, and only that loop touches a `ProbeSession`. Code on another thread posts a command to it.
+- `Cockpit` holds the state of the app for the whole process. A window, an activity or a view controller only shows it.
+- Colours, text styles and sizes come from `PingyTheme` and `PingyDimens`. A composable has no colour value of its own.
 - Add no dependency without a reason. A new or changed dependency needs `dependency-checksums.txt` written again with the commands in the README "Dependencies" section.
-- Keep the current playful design and change it in small steps. Every new animation calls `reduceMotion()` from `ui/ReduceMotion.kt` and skips the motion when it returns true.
+- Keep the current playful design and change it in small steps. Every new animation reads `PingyTheme.motion` and skips the motion when `reduced` is true.
 
 ## Writing
 

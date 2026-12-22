@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     # The other documents ship inside the app, so a change to them needs the checks.
-    paths-ignore: &docs ['README.MD', 'CONTRIBUTING.md', 'CLAUDE.md', 'SECURITY.md', 'art/**']
+    paths-ignore: &docs ['README.MD', 'CONTRIBUTING.md', 'RELEASING.md', 'CLAUDE.md', 'SECURITY.md', 'art/**']
   pull_request:
     paths-ignore: *docs
   workflow_dispatch:

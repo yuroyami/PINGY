@@ -6,7 +6,7 @@ The build uses the Kotlin Toolchain (`./kotlin`, `project.yaml`, `module.yaml`).
 
 ## Gotchas
 
-- Kotlin/Native invalidates a map entry reference as soon as the map changes, so copy the key and value out before any `remove` (#25).
+- Kotlin/Native invalidates a map entry reference as soon as the map changes, so copy the key and value out before any `remove`.
 - With glibc, `-std=c11` hides `getaddrinfo` and `struct addrinfo`, and a Mac never shows it. Compile the C tests as `-std=gnu11` and run the Linux header check (#31).
 - Only Linux rewrites the ICMP identifier. Apple kernels send the value the core writes (#5).
 - `CLOCK_MONOTONIC` stops during sleep on Linux and Android but not on Apple. The JVM's `System.nanoTime()` stops during sleep on macOS and Linux (#11, #12).

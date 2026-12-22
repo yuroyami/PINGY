@@ -27,7 +27,7 @@
 Type a host. `1.1.1.1`, `google.com`, your router, a game server. Pingy sends real
 ICMP packets and paints each reply as a bar in a rolling graph. A bar that is still
 waiting shifts color as the probe gets older, locks to its final shade when the reply
-lands, and disappears the moment the probe times out.
+lands, and leaves a red mark at the bottom of the graph when the probe times out.
 
 ## Features
 
@@ -35,14 +35,21 @@ lands, and disappears the moment the probe times out.
 - **Live sliders**: packet size (16 to 480 bytes), time window (1 to 30 s), graph
   ceiling, graph height, zoom curve. Every change applies to the very next probe.
   Nothing restarts.
-- **Adaptive cadence**: the next probe leaves as soon as the previous reply arrives,
-  or when it times out at 3 s. A 10 ms floor stops a sub-millisecond LAN target from
-  being hit a thousand times a second. Faster links give you more samples per second.
+- **Adaptive cadence**: the next probe leaves 10 ms after the previous reply, or after
+  250 ms without one. A probe without a reply counts as lost after 3 s. The 10 ms floor
+  stops a sub-millisecond LAN target from being hit a thousand times a second, and it
+  gets longer when the battery is low or the device is hot.
 - **Rolling stats**: average, jitter, loss, dead-time share, and the low-to-high
   range, all on screen at once. Attempts that never left your device (no DNS
   answer, no route, no socket) are reported on their own and never counted as
   packet loss.
-- **Domain or IP**: a name is resolved once per panel, not once per probe.
+- **Read any moment**: hold the graph, or drag sideways over it, to stop it and read
+  single probes.
+- **Domain or IP**: a name is looked up when its panel starts, after a change of network,
+  and when the target stops answering. It is never looked up for each probe. When a name
+  has several addresses, a silent one makes room for the next.
+- **Follows your network**: when the device moves from Wi-Fi to mobile data, every panel
+  opens a new socket on the new network at once.
 - **Quick presets**: Cloudflare, Google, Quad9, OpenDNS, your LAN gateway.
 - **No telemetry**: no analytics, no crash reporter, no ads, no account.
 
@@ -52,7 +59,7 @@ lands, and disappears the moment the probe times out.
 |:---|:---|
 | **Android** | 8.0 (API 26) and above |
 | **iOS** | 15.0 and above |
-| **Desktop (JVM)** | macOS and Linux. A Compose Desktop app builds and runs; `./kotlin do packageDesktop -m desktopApp` produces a DMG or DEB. Monitoring pauses while the window is minimized, the same as leaving the foreground on mobile. Sleep and wake are not detected, so a machine suspending shows up as an ordinary gap. Windows is out: Winsock has no unprivileged ICMP socket, so there is no MSI target. |
+| **Desktop (JVM)** | macOS and Linux. A Compose Desktop app builds and runs; `./kotlin do packageDesktop -m desktopApp` produces a DMG or DEB. Monitoring pauses while the window is minimized, the same as leaving the foreground on mobile. The time that the machine sleeps counts as not monitored, not as loss. Windows is out: Winsock has no unprivileged ICMP socket, so there is no MSI target. |
 
 ## Privacy
 
@@ -264,6 +271,8 @@ CI runs in three workflows, and each one fails if no tests were executed:
 | `ci.yml` | every push and pull request, unless it only changes the README or other repository documents | desktop and C tests, debug APK, Android Lint |
 | `ios.yml` | a change to the iOS app, the iOS sources, the C core or the build files | Kotlin/Native tests, simulator app |
 | `release.yml` | a published release | both of the above, then every package |
+
+[RELEASING.md](RELEASING.md) lists the checks on real devices for each release.
 
 ## Feedback
 
