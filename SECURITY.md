@@ -28,7 +28,7 @@ For ordinary bugs and feature requests, use
 ## Release key custody
 
 The Android release key lives at `keystore/pingykey.jks` with its passwords in
-`local.properties`. Both are ignored by Git and both must be mode 0600. The
+`keystore.properties`. Both are ignored by Git and both must be mode 0600. The
 build prints a warning if the keystore is readable by other accounts on the
 machine.
 

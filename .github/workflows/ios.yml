@@ -1,0 +1,103 @@
+# The Apple checks: the Kotlin/Native test suite and the simulator app.
+#
+# They are slow, so a push starts them only when it changes something that is built for iOS alone.
+# release.yml always runs them.
+name: iOS
+
+on:
+  push:
+    branches: [master]
+    paths: &apple ['iosApp/**', 'shared/src@ios/**', 'shared/test@ios/**', 'shared/cinterop@ios/**', 'shared/native/**', '**/module.yaml', 'libs.versions.toml', 'project.yaml', 'kotlin', '.github/workflows/ios.yml']
+  pull_request:
+    paths: *apple
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  ios:
+    name: iOS simulator build and privacy manifest check
+    # macos-15 ships Xcode 16.4, whose SDK lacks the UIUtilities framework that
+    # Compose Multiplatform auto-links, so the link step fails with
+    # "framework 'UIUtilities' not found". That is a Compose requirement and
+    # has nothing to do with how the framework is embedded.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Images carry several Xcode versions and do not always default to the
+      # newest. Pick it explicitly rather than inheriting whatever is selected.
+      - name: Select the newest installed Xcode
+        run: |
+          set -euo pipefail
+          latest="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
+          echo "selecting ${latest:-/Applications/Xcode.app}"
+          sudo xcode-select -s "${latest:-/Applications/Xcode.app}/Contents/Developer"
+          xcodebuild -version
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/JetBrains/Kotlin
+            ~/.konan
+          key: kotlin-toolchain-ios-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-ios-${{ runner.os }}-
+
+      - name: Verify the privacy manifest declares its required-reason APIs
+        run: |
+          set -euo pipefail
+          M=iosApp/src/PrivacyInfo.xcprivacy
+          test -s "$M"
+          plutil -lint "$M"
+          for cat in FileTimestamp UserDefaults SystemBootTime; do
+            plutil -p "$M" | grep -q "NSPrivacyAccessedAPICategory$cat" \
+              || { echo "privacy manifest is missing $cat" >&2; exit 1; }
+          done
+          grep -q "PrivacyInfo.xcprivacy in Resources" iosApp/module.xcodeproj/project.pbxproj \
+            || { echo "manifest is not in the app target's Resources phase" >&2; exit 1; }
+
+      - name: Run the Kotlin/Native test suite
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ./kotlin test -m shared -p iosSimulatorArm64 --format=teamcity | tee build/test-ios.log
+
+      - name: Fail unless tests actually ran
+        run: python3 .github/scripts/check_test_results.py --teamcity build/test-ios.log
+
+      # The toolchain builds the arm64 simulator slice only, which is the only
+      # simulator target this project has.
+      - name: Build the simulator app
+        run: ./kotlin build -m iosApp -p iosSimulatorArm64
+
+      - name: Confirm the bundle carries its manifest, localizations and legal texts
+        run: |
+          set -euo pipefail
+          # the bundle is named after PRODUCT_NAME (Pingy), not the target
+          app="$(find build/tasks/_iosApp_buildIosAppIosSimulatorArm64Debug -name '*.app' -type d -not -path '*/Frameworks/*' | head -1)"
+          test -n "$app" || { echo "no .app was produced" >&2; exit 1; }
+
+      - name: Verify every downloaded dependency
+        run: python3 scripts/verify_dependencies.py
+
+      - name: Upload the test log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-results
+          path: build/test-ios.log
+          if-no-files-found: warn

@@ -9,28 +9,28 @@ its own resources rather than opening a browser.
 
 ## Native graphics inventory
 
-Compose Multiplatform `1.13.0-alpha02` resolves Skiko `0.153.0`. The inventory
-below was taken against Skia tag `m153-e63f5d6129`, full commit
-`e63f5d612988fa982c5a75496c7cfc19103eae64`. The Apple arm64 bundle of that tag
+Compose Multiplatform `1.13.0` resolves Skiko `0.156.1`. The inventory
+below was taken against Skia tag `m156-6416302ae5`, full commit
+`6416302ae5e66d164eb51100efb06c9eee332b99`. The Apple arm64 bundle of that tag
 is:
 
 ```text
-https://github.com/JetBrains/skia/releases/download/m153-e63f5d6129/Skia-m153-e63f5d6129-ios-Release-arm64.zip
-SHA-256 1d7fef68a4351851f81553f07b926f2cbee29d46b795986b71a3fd0c633b36c7
+https://github.com/JetBrains/skia/releases/download/m156-6416302ae5/Skia-m156-6416302ae5-ios-Release-arm64.zip
+SHA-256 ab0c30ccdeff09b0a508ae274c2e4c99cdd7d1ee48b50472c69b9973907962da
 ```
 
-The SHA-256 is the digest that GitHub publishes for the archive. The m153
+The SHA-256 is the digest that GitHub publishes for the archive. The m156
 archive itself was not opened.
 
 Two sources feed this list. The linked libraries come from the Skia libraries
-that Skiko's build script declares (`skiko/build.gradle.kts` at tag `v0.153.0`),
+that Skiko's build script declares (`skiko/build.gradle.kts` at tag `v0.156.1`),
 and the pinned source revisions come from the Skia tag's `DEPS` file. Reading
 the static libraries inside the archive is a third, independent check that the
 components below are all really in there.
 
 | Component | Revision in Skia `DEPS` | License file |
 |:---|:---|:---|
-| Skia | `e63f5d612988fa982c5a75496c7cfc19103eae64` | `SKIA-BSD-3-CLAUSE.txt` |
+| Skia | `6416302ae5e66d164eb51100efb06c9eee332b99` | `SKIA-BSD-3-CLAUSE.txt` |
 | HarfBuzz | `9cb1fee51069b206effb4736e443b038d230789d` | `HARFBUZZ-OLD-MIT.txt` |
 | ICU | `d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738` | `ICU-UNICODE-3.0.txt` |
 | libpng | `d5515b5b8be3901aac04e5bd8bd5c89f287bcd33` | `LIBPNG-2.0.txt` |

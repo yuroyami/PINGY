@@ -12,7 +12,7 @@ Run the local check for every change under `shared/`:
 ./kotlin task :shared:linkIosSimulatorArm64TestDebug
 ```
 
-The last command links the iOS test binary and boots no simulator. CI runs the iOS suite.
+The last command links the iOS test binary and boots no simulator. CI runs the iOS suite when the iOS app, the iOS sources, the C core or the build files change, and before every release.
 
 After a change under `shared/native/` or `shared/cinterop@ios/`, also run the Linux header check. A Mac never compiles the `__linux__` branches, and its C library does not hide POSIX names the way glibc does. Kotlin/Native keeps real glibc headers in its cache:
 

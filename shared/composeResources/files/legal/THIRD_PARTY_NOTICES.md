@@ -129,7 +129,7 @@ Apache-2.0. 13 modules in 1 group:
 
 ### Rendering engine (desktop and iOS)
 
-Compose Multiplatform `1.13.0-alpha02` resolves Skiko `0.153.0`, which is not on
+Compose Multiplatform `1.13.0` resolves Skiko `0.156.1`, which is not on
 the Android classpath and therefore not in the list above. Skiko is Apache-2.0
 and embeds Skia together with HarfBuzz, ICU, libpng, libjpeg-turbo, WebP,
 Wuffs, Expat, zlib, PIEX and the Adobe DNG SDK. Their license texts are in

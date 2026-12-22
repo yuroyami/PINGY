@@ -183,7 +183,7 @@ KiteConfig does not set the app name on each platform. Keep `android:label` in
 the template by hand. The desktop installer has its own version (`packageVersion` in
 `desktopApp/module.yaml`), because jpackage needs a first number above 0.
 
-The `kiteconfig` folder holds the KiteConfig plugin module, version 3.0.0. Do not edit
+The `kiteconfig` folder holds the KiteConfig plugin module, version 3.3.0. Do not edit
 the files in it. To update KiteConfig, run its install script in the project folder:
 
 ```
@@ -254,7 +254,13 @@ Android Lint runs as a small tool on the debug build:
 ./kotlin run -m android-lint -- androidApp
 ```
 
-CI runs all three suites on every push and fails if no tests were executed.
+CI runs in three workflows, and each one fails if no tests were executed:
+
+| Workflow | When | What |
+|:---|:---|:---|
+| `ci.yml` | every push and pull request, unless it only changes the README or other repository documents | desktop and C tests, debug APK, Android Lint |
+| `ios.yml` | a change to the iOS app, the iOS sources, the C core or the build files | Kotlin/Native tests, simulator app |
+| `release.yml` | a published release | both of the above, then every package |
 
 ## Feedback
 
