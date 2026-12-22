@@ -59,6 +59,9 @@ internal class ProbeSession(
     private var busySinceUs = NEVER
     private var silentInARow = 0
 
+    /** True after a long silence, until a reply comes. Then the next lookup moves on to another address of the name. */
+    private var addressIsSilent = false
+
     // Trouble on this device. One stretch of trouble is one entry in the history, and it ends when a probe gets an outcome.
     private var fault: ProbeFault? = null
     private var faultRecorded = false
@@ -157,6 +160,7 @@ internal class ProbeSession(
         lookupRunning = false
         lookupFailures = 0
         lookupDueUs = nowUs
+        addressIsSilent = false
     }
 
     // ---------------------------------------------------------------- events
@@ -170,6 +174,7 @@ internal class ProbeSession(
         if (rttUs > Pacing.TIMEOUT_US) return
         settle(token, Outcome.reply(rttUs))
         silentInARow = 0
+        addressIsSilent = false
         endTrouble(link)
         Pacing.nextAfterReplyUs(nowUs, settings.intervalMs, inAir, power)?.let { nextSendUs = it }
     }
@@ -208,11 +213,15 @@ internal class ProbeSession(
         lookupFailures = 0
         val inUse = link?.address ?: addresses.firstOrNull()
         val best = found.sortedBy { ':' in it }
-        if (inUse != null && inUse in found) {
+        val isStillValid = inUse != null && inUse in found
+        if (isStillValid && (!addressIsSilent || best.size == 1)) {
             addresses = listOf(inUse) + (best - inUse)
             return
         }
-        addresses = best
+        // The one after the silent address comes first, so every address gets its turn.
+        val next = if (isStillValid) best.indexOf(inUse) + 1 else 0
+        addresses = best.drop(next) + best.take(next)
+        addressIsSilent = false
         retireLink(silenceIsLoss = true)
         // A backoff belongs to the old address.
         reopenUs = nowUs
@@ -270,6 +279,7 @@ internal class ProbeSession(
             !lookupRunning && nowUs - lookupStartedUs >= Pacing.LOOKUP_GAP_US
         ) {
             silentInARow = 0
+            addressIsSilent = true
             lookupDueUs = nowUs
         }
     }

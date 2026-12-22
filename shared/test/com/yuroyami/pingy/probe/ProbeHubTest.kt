@@ -223,16 +223,25 @@ class ProbeHubTest {
     }
 
     @Test
-    fun an_unchanged_answer_keeps_the_socket() {
-        net.rttUs = { null }
-        net.dns = { listOf("192.0.2.1", "192.0.2.2") }
+    fun a_silent_address_makes_room_for_the_next_one_of_the_name() {
+        val three = listOf("192.0.2.1", "192.0.2.2", "192.0.2.3")
+        net.dns = { three }
+        net.rttUs = { if (it == three.last()) 20_000 else null }
         val target = rig.add(NAME)
-        rig.runFor(20_000)
-        net.dns = { listOf("192.0.2.2", "192.0.2.1") }
-        rig.runFor(100_000)
+        rig.runFor(120_000)
+        assertEquals(three, net.sockets.map { it.address }, "each address gets one turn, and the working one stays")
+        assertEquals(three.last(), target.status.value.address)
+        assertEquals(PingKind.REPLY, target.samples.last { it.kind != PingKind.PENDING }.kind)
+        assertEquals(0, target.samples.count(PingKind.INTERRUPTED))
+    }
+
+    @Test
+    fun a_silent_name_with_one_address_keeps_its_socket() {
+        net.rttUs = { null }
+        val target = rig.add(NAME)
+        rig.runFor(120_000)
         assertTrue(net.resolved.size > 1)
         assertEquals(1, net.sockets.size)
-        assertEquals(LITERAL, target.status.value.address)
         assertEquals(0, target.samples.count(PingKind.INTERRUPTED))
     }
 

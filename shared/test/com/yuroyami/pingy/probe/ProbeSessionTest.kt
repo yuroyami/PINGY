@@ -71,6 +71,23 @@ class ProbeSessionTest {
         assertEquals(listOf(PingKind.PENDING), history.samples().map { it.kind })
     }
 
+    /** DNS servers shuffle their answers, and a shuffle is no reason to leave an address that works. */
+    @Test
+    fun another_order_of_the_same_addresses_changes_nothing_while_the_target_answers() {
+        val session = ProbeSession("name.example", ProbeSettings(1_000, 32), history, net)
+        session.start(0)
+        session.onAddresses(listOf("192.0.2.1", "192.0.2.2"), 0)
+        for (second in 0..4L) session.sendAt(second * 1_000_000)
+        // Five losses, so the session asks DNS. The target answers again before DNS does.
+        session.reap(31_000_000)
+        val probe = session.sendAt(31_000_000)
+        session.onReply(session.link!!, probe.token, probe.atUs + 7, probe.atUs + 9, PowerState.NORMAL)
+        val link = session.link
+        session.onAddresses(listOf("192.0.2.2", "192.0.2.1"), 32_000_000)
+        assertEquals(link, session.link)
+        assertEquals("192.0.2.1", session.link?.address)
+    }
+
     @Test
     fun a_stamp_before_the_send_falls_back_to_the_read_moment() {
         val session = session(firstToken = 1)
