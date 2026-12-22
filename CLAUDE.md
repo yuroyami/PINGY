@@ -11,6 +11,7 @@ The build uses the Kotlin Toolchain (`./kotlin`, `project.yaml`, `module.yaml`).
 - Only Linux rewrites the ICMP identifier. Apple kernels send the value the core writes (#5).
 - `CLOCK_MONOTONIC` stops during sleep on Linux and Android but not on Apple. The JVM's `System.nanoTime()` stops during sleep on macOS and Linux (#11, #12).
 - A host firewall that filters new binaries (LuLu, for example) makes a blocked ICMP socket fail `send()` with EPIPE. For live experiments, load the core as a shared library from `python3` through ctypes (#5).
+- `./kotlin run -m desktopApp` turns Compose Hot Reload on, and that draws every frame. Add `--no-compose-hot-reload` before you measure CPU.
 - Run one `./kotlin run -m desktopApp` at a time, and find its JVM with `jps -l | grep desktop.MainKt`, not with `pgrep -f` (#12).
 - GitHub's hosted runners drop outbound ICMP, and Linux jobs must widen `net.ipv4.ping_group_range` before the first `./kotlin` step (#31).
 - A changed dependency needs `python3 scripts/verify_dependencies.py --write`, or the dependency check fails.

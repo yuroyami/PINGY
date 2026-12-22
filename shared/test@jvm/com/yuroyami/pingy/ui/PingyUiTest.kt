@@ -1,6 +1,7 @@
 package com.yuroyami.pingy.ui
 
 import com.yuroyami.pingy.i18n.EnStrings
+import com.yuroyami.pingy.state.ReadResult
 import com.yuroyami.pingy.ui.harness.Baseline
 import com.yuroyami.pingy.ui.harness.FAST_HOST
 import com.yuroyami.pingy.ui.harness.Near
@@ -14,6 +15,7 @@ import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The whole app as a shell starts it, with the screens behind the wordmark. */
@@ -50,6 +52,20 @@ class PingyUiTest {
         run.play(960)
         run.scene.press(EnStrings.reduceMotionSetting)
         assertTrue(cockpit.settings.value.reduceMotion)
+    }
+
+    /** A screen that redraws for nothing drains the battery. */
+    @Test
+    fun a_screen_without_a_live_graph_asks_for_no_frame() = StillCockpit(ReadResult.Empty).use { still ->
+        SceneRun(SceneSize(360, 780), still.scheduler) { PingyUI(still.cockpit) }.use { run ->
+            fun framesAskedFor(): Int {
+                run.play(1_600)
+                return (1..60).count { run.wantsFrame().also { run.frame() } }
+            }
+            assertEquals(0, framesAskedFor(), "the first run")
+            run.scene.press(EnStrings.openAbout)
+            assertEquals(0, framesAskedFor(), "about")
+        }
     }
 
     private fun withApp(test: StillCockpit.(SceneRun) -> Unit) = StillCockpit(TwoPanels).use { still ->
