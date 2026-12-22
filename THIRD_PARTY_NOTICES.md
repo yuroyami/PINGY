@@ -18,11 +18,11 @@ Pingy itself is licensed under the GNU Affero General Public License v3.0; see
 
 ### AndroidX (Android Open Source Project)
 
-Apache-2.0. 124 modules across 35 groups:
+Apache-2.0. 109 modules across 29 groups:
 
 - `androidx.activity`: `activity`, `activity-compose`, `activity-ktx`
 - `androidx.annotation`: `annotation`, `annotation-experimental`, `annotation-jvm`
-- `androidx.appcompat`: `appcompat`, `appcompat-resources`
+- `androidx.appcompat`: `appcompat-resources`
 - `androidx.arch.core`: `core-common`, `core-runtime`
 - `androidx.autofill`: `autofill`
 - `androidx.collection`: `collection`, `collection-jvm`, `collection-ktx`
@@ -34,26 +34,20 @@ Apache-2.0. 124 modules across 35 groups:
 - `androidx.compose.ui`: `ui`, `ui-android`, `ui-geometry`, `ui-geometry-android`, `ui-graphics`, `ui-graphics-android`, `ui-text`, `ui-text-android`, `ui-unit`, `ui-unit-android`, `ui-util`, `ui-util-android`
 - `androidx.concurrent`: `concurrent-futures`
 - `androidx.core`: `core`, `core-ktx`, `core-splashscreen`, `core-viewtree`
-- `androidx.cursoradapter`: `cursoradapter`
-- `androidx.customview`: `customview`, `customview-poolingcontainer`
+- `androidx.customview`: `customview-poolingcontainer`
 - `androidx.datastore`: `datastore-core`, `datastore-core-android`, `datastore-core-okio`, `datastore-core-okio-jvm`, `datastore-preferences-core`, `datastore-preferences-core-android`, `datastore-preferences-external-protobuf`, `datastore-preferences-proto`
-- `androidx.drawerlayout`: `drawerlayout`
-- `androidx.emoji2`: `emoji2`, `emoji2-views-helper`
-- `androidx.fragment`: `fragment`
+- `androidx.emoji2`: `emoji2`
 - `androidx.graphics`: `graphics-path`, `graphics-shapes`, `graphics-shapes-android`
 - `androidx.interpolator`: `interpolator`
-- `androidx.lifecycle`: `lifecycle-common`, `lifecycle-common-java8`, `lifecycle-common-jvm`, `lifecycle-livedata`, `lifecycle-livedata-core`, `lifecycle-livedata-core-ktx`, `lifecycle-process`, `lifecycle-runtime`, `lifecycle-runtime-android`, `lifecycle-runtime-compose`, `lifecycle-runtime-compose-android`, `lifecycle-runtime-ktx`, `lifecycle-runtime-ktx-android`, `lifecycle-viewmodel`, `lifecycle-viewmodel-android`, `lifecycle-viewmodel-compose`, `lifecycle-viewmodel-compose-android`, `lifecycle-viewmodel-ktx`, `lifecycle-viewmodel-navigation3`, `lifecycle-viewmodel-navigation3-android`, `lifecycle-viewmodel-savedstate`, `lifecycle-viewmodel-savedstate-android`
-- `androidx.loader`: `loader`
+- `androidx.lifecycle`: `lifecycle-common`, `lifecycle-common-java8`, `lifecycle-common-jvm`, `lifecycle-livedata-core`, `lifecycle-process`, `lifecycle-runtime`, `lifecycle-runtime-android`, `lifecycle-runtime-compose`, `lifecycle-runtime-compose-android`, `lifecycle-runtime-ktx`, `lifecycle-runtime-ktx-android`, `lifecycle-viewmodel`, `lifecycle-viewmodel-android`, `lifecycle-viewmodel-ktx`, `lifecycle-viewmodel-savedstate`, `lifecycle-viewmodel-savedstate-android`
 - `androidx.navigation3`: `navigation3-runtime`, `navigation3-runtime-android`, `navigation3-ui`, `navigation3-ui-android`
 - `androidx.navigationevent`: `navigationevent`, `navigationevent-android`, `navigationevent-compose`, `navigationevent-compose-android`
 - `androidx.profileinstaller`: `profileinstaller`
-- `androidx.resourceinspection`: `resourceinspection-annotation`
 - `androidx.savedstate`: `savedstate`, `savedstate-android`, `savedstate-compose`, `savedstate-compose-android`, `savedstate-ktx`
 - `androidx.startup`: `startup-runtime`
 - `androidx.tracing`: `tracing`, `tracing-android`
 - `androidx.vectordrawable`: `vectordrawable`, `vectordrawable-animated`
 - `androidx.versionedparcelable`: `versionedparcelable`
-- `androidx.viewpager`: `viewpager`
 - `androidx.window`: `window`, `window-core`, `window-core-android`
 
 ### Compose Multiplatform (JetBrains)
@@ -70,9 +64,9 @@ Apache-2.0. 34 modules across 7 groups:
 
 ### Compose Multiplatform AndroidX ports (JetBrains)
 
-Apache-2.0. 19 modules across 4 groups:
+Apache-2.0. 8 modules across 4 groups:
 
-- `org.jetbrains.androidx.lifecycle`: `lifecycle-common`, `lifecycle-common-jvm`, `lifecycle-runtime`, `lifecycle-runtime-android`, `lifecycle-runtime-compose`, `lifecycle-runtime-compose-android`, `lifecycle-viewmodel`, `lifecycle-viewmodel-android`, `lifecycle-viewmodel-compose`, `lifecycle-viewmodel-compose-android`, `lifecycle-viewmodel-navigation3`, `lifecycle-viewmodel-navigation3-android`, `lifecycle-viewmodel-savedstate`, `lifecycle-viewmodel-savedstate-android`
+- `org.jetbrains.androidx.lifecycle`: `lifecycle-common`, `lifecycle-runtime`, `lifecycle-runtime-compose`
 - `org.jetbrains.androidx.navigation3`: `navigation3-ui`, `navigation3-ui-android`
 - `org.jetbrains.androidx.navigationevent`: `navigationevent-compose`
 - `org.jetbrains.androidx.savedstate`: `savedstate`, `savedstate-compose`
@@ -115,9 +109,9 @@ Apache-2.0. 4 modules in 1 group:
 
 ### kotlinx (JetBrains)
 
-Apache-2.0. 13 modules in 1 group:
+Apache-2.0. 11 modules in 1 group:
 
-- `org.jetbrains.kotlinx`: `atomicfu`, `atomicfu-jvm`, `kotlinx-coroutines-android`, `kotlinx-coroutines-bom`, `kotlinx-coroutines-core`, `kotlinx-coroutines-core-jvm`, `kotlinx-datetime`, `kotlinx-datetime-jvm`, `kotlinx-serialization-bom`, `kotlinx-serialization-core`, `kotlinx-serialization-core-jvm`, `kotlinx-serialization-json`, `kotlinx-serialization-json-jvm`
+- `org.jetbrains.kotlinx`: `atomicfu`, `atomicfu-jvm`, `kotlinx-coroutines-android`, `kotlinx-coroutines-bom`, `kotlinx-coroutines-core`, `kotlinx-coroutines-core-jvm`, `kotlinx-serialization-bom`, `kotlinx-serialization-core`, `kotlinx-serialization-core-jvm`, `kotlinx-serialization-json`, `kotlinx-serialization-json-jvm`
 
 ### Rendering engine (desktop and iOS)
 
