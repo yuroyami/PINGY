@@ -12,9 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
@@ -56,10 +54,6 @@ fun PingyUI(cockpit: Cockpit) {
                 transitionSpec = if (reduceMotion) ({ cut }) else defaultTransitionSpec(),
                 popTransitionSpec = if (reduceMotion) ({ cut }) else defaultPopTransitionSpec(),
                 predictivePopTransitionSpec = if (reduceMotion) ({ cut }) else defaultPredictivePopTransitionSpec(),
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(),
-                ),
                 entryProvider = entryProvider {
                     entry<Screen.Main> { it.UI() }
                     entry<Screen.About> { it.UI() }

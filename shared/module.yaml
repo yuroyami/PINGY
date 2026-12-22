@@ -21,8 +21,7 @@ dependencies:
   - $compose.components.resources
   - $libs.compose.material3
   - $libs.compose.material.icons.extended
-  # View models and Navigation 3
-  - $libs.compose.viewmodel
+  # Navigation 3
   - $libs.navigation3.runtime
   - $libs.navigation3.ui
   - $libs.logging.kermit
