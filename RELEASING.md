@@ -4,7 +4,7 @@ CI cannot hold a phone, sign with a Developer ID or wait ten minutes on a real n
 
 ## Before you start
 
-1. Follow the steps under "App version" in the [README](README.MD).
+1. Follow the steps under [App version](CONTRIBUTING.md#app-version).
 2. Check that CI is green on the release commit.
 
 ## Android, on a physical phone
@@ -32,7 +32,7 @@ Write down the model, the Android version and the ABI.
 1. Close the window right after you add a target. Open the app again, and the target is there.
 2. On macOS, Cmd+Q quits the app and Ctrl+Q does not.
 3. Put the machine to sleep for one minute. LOSS does not rise.
-4. Signed macOS download, only when the release has one: follow the steps under "Desktop" in the README. `spctl --assess` prints `accepted`. A download from a browser opens with no warning. Without a signature, write "macOS: not notarized".
+4. Signed macOS download, only when the release has one: follow the steps under [Desktop](CONTRIBUTING.md#desktop). `spctl --assess` prints `accepted`. A download from a browser opens with no warning. Without a signature, write "macOS: not notarized".
 
 ## Long run
 
