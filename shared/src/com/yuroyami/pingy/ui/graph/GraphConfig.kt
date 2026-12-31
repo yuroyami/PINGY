@@ -30,5 +30,5 @@ internal data class GraphRules(
     /** The finger picks the bar under it. When off, it picks the bar whose start is nearest. */
     val containmentPick: Boolean = true,
     /** A panel that opens while it is paused shows the statistics of its graph. When off, it shows dashes. */
-    val pausedStats: Boolean = false,
+    val pausedStats: Boolean = true,
 )
