@@ -18,15 +18,15 @@ internal data class GraphConfig(
     val windowMs: Long get() = timeframeMs.coerceAtLeast(Pacing.TIMEOUT_MS.toLong())
 }
 
-/** Drawing rules that change pixels. Each one is off until its new picture is approved. */
+/** Drawing rules that change pixels. The tests can switch back to the old pictures. */
 @Immutable
 internal data class GraphRules(
     /** Samples share a slot by the time they were sent, so groups do not change while they scroll. */
-    val timeBuckets: Boolean = false,
+    val timeBuckets: Boolean = true,
     /** Heights use the measured latency and not whole milliseconds. */
-    val floatLevel: Boolean = false,
+    val floatLevel: Boolean = true,
     /** Positions use microseconds and not whole milliseconds. */
-    val exactAges: Boolean = false,
+    val exactAges: Boolean = true,
     /** The finger picks the bar under it. When off, it picks the bar whose start is nearest. */
     val containmentPick: Boolean = true,
     /** A panel that opens while it is paused shows the statistics of its graph. When off, it shows dashes. */
