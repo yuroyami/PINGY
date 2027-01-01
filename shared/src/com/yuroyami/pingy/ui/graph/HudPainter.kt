@@ -13,7 +13,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -123,7 +122,7 @@ internal class HudPainter(
                 addressWidth = maxWidth
             }
 
-    /** The largest size at which the whole address fits. */
+    /** Prefer one line. At the smallest size, wrap instead of hiding the end of the host. */
     private fun measureAddress(maxWidth: Int): TextLayoutResult {
         var sp = ADDRESS_SP
         while (sp > SMALLEST_ADDRESS_SP) {
@@ -137,8 +136,6 @@ internal class HudPainter(
     private fun measureAddress(sp: Float, constraints: Constraints): TextLayoutResult = measurer.measure(
         text = AnnotatedString(address),
         style = addressStyle.copy(fontSize = (sp * textScale).sp),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
         constraints = constraints,
     )
 }
