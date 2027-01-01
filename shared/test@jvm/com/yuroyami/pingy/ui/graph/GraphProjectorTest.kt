@@ -33,7 +33,8 @@ class GraphProjectorTest {
     }
 
     @Test
-    fun slots_match_the_reference_on_random_histories() {
+    fun pixel_columns_match_the_reference_on_random_histories() {
+        val columns = GraphRules(timeBuckets = false, floatLevel = false, exactAges = false)
         for (seed in 1..60) {
             val random = Random(seed)
             val history = TestHistory.mixed(seed, everyMs = 1 + random.nextInt(300))
@@ -47,7 +48,7 @@ class GraphProjectorTest {
             fun age(ping: OldPing) = (now - ping.timestamp).inWholeMilliseconds
             oldFoldColumns(expected) { (width - age(it) * pxPerMs).toInt() }
 
-            val frame = project(history, widthPx = width, viewUs = history.endUs + viewMs * 1_000L)
+            val frame = project(history, rules = columns, widthPx = width, viewUs = history.endUs + viewMs * 1_000L)
             assertEquals(expected.size, frame.count, "slots with seed $seed")
             for (slot in 0 until frame.count) {
                 val ping = expected[slot]
@@ -106,8 +107,26 @@ class GraphProjectorTest {
             val shared = maxOf(before.min(), after.min())..minOf(before.max(), after.max())
             return before.count { it in shared && it !in after } + after.count { it in shared && it !in before }
         }
-        assertEquals(0, changes(GraphRules(timeBuckets = true)))
-        assertTrue(changes(GraphRules()) > 0, "the test does not show the problem that buckets solve")
+        assertEquals(0, changes(GraphRules()))
+        assertTrue(changes(GraphRules(timeBuckets = false)) > 0, "the test does not show the problem that buckets solve")
+    }
+
+    @Test
+    fun a_spike_next_to_a_loss_stays_visible_as_the_window_moves() {
+        // A ten millisecond bucket ends between the spike and the loss. A moving pixel can hold both.
+        val history = TestHistory(
+            listOf(
+                TestSample(19_000, PingKind.REPLY, 5_000),
+                TestSample(11_000, PingKind.REPLY, 700_000),
+                TestSample(9_000, PingKind.TIMEOUT),
+            ),
+        )
+        for (offsetMs in -9..4_989 step 37) {
+            val frame = project(history, viewUs = history.endUs + offsetMs * 1_000L)
+            assertEquals(2, frame.count, "offset $offsetMs ms")
+            assertEquals(700, frame.levelMs[0])
+            assertTrue(frame.lost[1])
+        }
     }
 
     @Test
@@ -120,12 +139,36 @@ class GraphProjectorTest {
         }
     }
 
+    // One reply in each one-second bucket, with two just before the left edge.
+    private val fullWindow = listOf(
+        TestSample(61_500_000, PingKind.REPLY, 1_000),
+        TestSample(60_000_500, PingKind.REPLY, 1_000),
+    ) + (59 downTo 0).map { TestSample(it * 1_000_000L + 500_000, PingKind.REPLY, 1_000) }
+
+    @Test
+    fun half_a_millisecond_before_the_left_edge_does_not_cost_the_newest_bucket() {
+        val history = TestHistory(fullWindow + TestSample(0, PingKind.PENDING))
+        val frame = project(history, bars.copy(timeframeMs = 60_000), widthPx = 60f)
+        assertEquals(1, frame.sample[0], "only the last sample before the window comes along")
+        assertTrue(frame.waiting[frame.count - 1])
+    }
+
+    @Test
+    fun a_pause_inside_the_last_bucket_does_not_erase_its_reply() {
+        val history = TestHistory(fullWindow + TestSample(1_000, PingKind.UNOBSERVED))
+        val frame = project(history, bars.copy(timeframeMs = 60_000), widthPx = 60f, viewUs = history.endUs - 1_000)
+        assertEquals(fullWindow.size + 1, frame.count)
+        assertTrue(frame.height[frame.count - 2] > 0f)
+        assertEquals(0f, frame.height[frame.count - 1])
+        assertEquals(60f, frame.startX[frame.count - 1])
+    }
+
     @Test
     fun float_level_tells_two_fast_replies_apart() {
         val history = TestHistory(listOf(TestSample(900_000, PingKind.REPLY, 6_600), TestSample(500_000, PingKind.REPLY, 7_400)))
-        val whole = project(history)
+        val whole = project(history, rules = GraphRules(floatLevel = false))
         assertEquals(whole.height[0], whole.height[1])
-        val exact = project(history, rules = GraphRules(floatLevel = true))
+        val exact = project(history)
         assertTrue(exact.height[0] < exact.height[1])
         assertEquals(whole.argb[0], exact.argb[0], "the colour keeps whole milliseconds")
     }
@@ -133,8 +176,8 @@ class GraphProjectorTest {
     @Test
     fun exact_ages_move_a_slot_by_less_than_a_millisecond() {
         val history = TestHistory(listOf(TestSample(1_000_999, PingKind.REPLY, 20_000)))
-        assertEquals(400f, project(history).startX[0])
-        assertEquals(399.9001f, project(history, rules = GraphRules(exactAges = true)).startX[0], 0.0001f)
+        assertEquals(400f, project(history, rules = GraphRules(exactAges = false)).startX[0])
+        assertEquals(399.9001f, project(history).startX[0], 0.0001f)
     }
 
     @Test

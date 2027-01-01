@@ -24,7 +24,7 @@ private const val FADE_START_MS = Pacing.TIMEOUT_MS * 2f / 3f
  * Turns samples into the slots of one frame. It draws nothing and, once the arrays fit the canvas,
  * allocates nothing.
  *
- * Samples that land on the same pixel column share a slot. A loss wins over a waiting probe, a
+ * Samples sent in the same time bucket share a slot. A loss wins over a waiting probe, a
  * waiting probe wins over a reply, and a slow reply wins over a fast one.
  */
 internal class GraphProjector(
@@ -44,7 +44,6 @@ internal class GraphProjector(
         births: Boolean,
         out: GraphFrame,
     ) {
-        out.reserve(scale.widthPx.toInt() + 2)
         out.style = scale.style
         out.count = 0
         group(samples, viewUs, scale, out)
@@ -58,22 +57,28 @@ internal class GraphProjector(
     private fun group(samples: SampleWindow, viewUs: Long, scale: GraphScale, out: GraphFrame) {
         var end = samples.size
         while (end > 0 && samples.sentAtUs(end - 1) > viewUs) end--
+        // Rounding down the age can admit a second bucket before the left edge.
+        val windowUs = scale.windowMs * US_PER_MS
+        val oldestUs = if (rules.timeBuckets || rules.exactAges) windowUs else windowUs + US_PER_MS - 1
         var start = end
         while (start > 0) {
             start--
-            if ((viewUs - samples.sentAtUs(start)) / US_PER_MS > scale.windowMs) break
+            if (viewUs - samples.sentAtUs(start) > oldestUs) break
         }
 
-        // Rounded up, so that the window never holds more buckets than the canvas has columns.
         val columns = scale.widthPx.toInt().coerceAtLeast(1)
-        val bucketUs = (scale.windowMs * US_PER_MS + columns - 1) / columns
+        val bucketUs = (windowUs + columns - 1) / columns
+        // The window can straddle one extra bucket. Keep room for the preceding sample and the pause marker too.
+        out.reserve(columns + 3)
         var count = 0
         var lastGroup = 0L
         for (index in start until end) {
             val sentAtUs = samples.sentAtUs(index)
             val group = if (rules.timeBuckets) sentAtUs.floorDiv(bucketUs)
                         else scale.xOf(ageMs(sentAtUs, viewUs)).toLong()
-            if (count > 0 && group == lastGroup) {
+            // A pause ends the last bar at the right edge. It must not replace that bar.
+            val pause = index == end - 1 && sentAtUs == viewUs && samples.outcome(index).kind == PingKind.UNOBSERVED
+            if (count > 0 && group == lastGroup && !pause) {
                 if (outranks(samples, index, out.sample[count - 1])) out.sample[count - 1] = index
             } else {
                 if (count == out.capacity) break
