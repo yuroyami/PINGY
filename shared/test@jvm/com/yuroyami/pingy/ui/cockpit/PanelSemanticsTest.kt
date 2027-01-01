@@ -44,6 +44,30 @@ class PanelSemanticsTest {
     }
 
     @Test
+    fun a_panel_opened_while_paused_reports_the_samples_on_its_graph() = StillCockpit(TwoPanels).use { still ->
+        val probe = still.probe(FAST_HOST)
+        probe.reply(still.nowUs - 200_000, rttMs = 20.0)
+        probe.reply(still.nowUs - 100_000, rttMs = 40.0)
+        probe.setActive(false)
+
+        still.open().use { run ->
+            still.live(run, 480)
+            val spoken = spokenBy(run)
+            assertContains(spoken, EnStrings.a11ySentLost(2, 0))
+            assertContains(spoken, EnStrings.a11yAverage(30))
+        }
+    }
+
+    @Test
+    fun a_panel_opened_while_paused_without_samples_reports_no_probes() = StillCockpit(TwoPanels).use { still ->
+        still.probe(FAST_HOST).setActive(false)
+        still.open().use { run ->
+            still.live(run, 480)
+            assertContains(spokenBy(run), EnStrings.a11yNoProbesSent)
+        }
+    }
+
+    @Test
     fun it_says_that_it_is_paused() = withPanels { run ->
         cockpit.setPaused(FAST_HOST, true)
         live(run, 160)
