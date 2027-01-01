@@ -65,6 +65,21 @@ class GraphPixelsTest {
         }
     }
 
+    @Test
+    fun a_wide_host_keeps_its_last_label_even_at_the_smallest_size() {
+        draw(GraphStyle.PINGLETTES)
+        val host = "${"w".repeat(63)}.".repeat(3) + "w".repeat(61)
+        for (scale in listOf(1f, 1.5f, 2f, 3f)) {
+            val density = Density(scale)
+            val room = density.addressRoom(336 * scale)
+            val layout = hud(host, density).addressLayout(room)
+            assertTrue(layout.size.width <= room && !layout.hasVisualOverflow, "density $scale")
+            assertTrue((0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+            assertEquals(host.length, layout.getLineEnd(layout.lineCount - 1))
+            assertEquals(1, hud("1.1.1.1", density).addressLayout(room).lineCount)
+        }
+    }
+
     private fun hud(host: String, density: Density) = HudPainter(
         TextMeasurer(createFontFamilyResolver(), density, LayoutDirection.Ltr, cacheSize = 0),
         FontFamily.Default, CockpitColors, host, textScale = 1f,
